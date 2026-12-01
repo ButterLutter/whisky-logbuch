@@ -1372,6 +1372,7 @@ function renderFriends(){
   h+=`<h3 class="sect">Von Freunden geteilt</h3>`;
   h+=NET.shared.length ? NET.shared.map(r=>sharedCardHTML(r)).join('') : `<div class="hint" style="margin-top:0">Noch nichts geteilt. Die Freigabe stellst du im Detail eines Whiskys ein.</div>`;
   h+=`<h3 class="sect">Konto</h3><div class="hint" style="margin-top:0;line-height:1.5">Angemeldet als <b>${esc(A.name)}</b>. Das Konto liegt nur in diesem Browser bzw. dieser App; Browser und installierte App haben getrennten Speicher. Mit dem Wiederherstellungscode holst du das Konto auf ein neues Gerät. Danach funktioniert es nur noch dort.</div>
+    <button type="button" data-act="rename" style="margin-top:8px">Namen ändern</button>
     <button type="button" data-act="showcode" style="margin-top:8px">${showCode?'Code verbergen':'Wiederherstellungscode anzeigen'}</button>`;
   if(showCode) h+=`<div class="code">${esc(A.code||'–')}</div><div class="hint">Notiere dir den Code an einem sicheren Ort. Wer ihn kennt, kann dein Konto übernehmen.</div><button type="button" data-act="copycode" style="margin-top:6px">Code kopieren</button>`;
   if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
@@ -1404,7 +1405,23 @@ $('friends').addEventListener('click',async ev=>{
   if(act==='copyinv'){ toast(await copyText(inviteLink(PENDING_INV))?'Link kopiert':'Kopieren nicht möglich'); return; }
   if(act==='invite'){ openInvite(); return; }
   if(act==='accept'){ openAccept(null); return; }
-  if(act==='refresh'){ b.disabled=true; await loadFriends(); renderFriends(); return; }
+  if(act==='refresh'){
+    b.disabled=true; b.textContent='↻ Aktualisiere …';
+    await loadFriends(); renderFriends();
+    toast(NET.err?NET.err:'Aktualisiert ✓'); return;
+  }
+  if(act==='rename'){
+    const raw=prompt('Neuer Anzeigename (sehen deine Freunde):',A.name||''); if(raw===null) return;
+    const nm=raw.trim().replace(/\s+/g,' ').slice(0,40);
+    if(!nm){ toast('Bitte einen Namen eingeben'); return; }
+    if(nm===A.name){ return; }
+    b.disabled=true;
+    try{
+      await api('PATCH','profiles?id=eq.'+A.uid,{display_name:nm},'return=minimal');
+      A.name=nm; saveAuth(); toast('Name geändert ✓');
+    }catch(e){ toast(errMsg(e)); }
+    renderFriends(); return;
+  }
   b.disabled=true;
   try{
     if(act==='create'){
