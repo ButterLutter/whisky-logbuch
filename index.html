@@ -72,6 +72,7 @@ main{padding:12px 16px}
 .sel{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .sel .chip{padding:5px 10px;font-size:13px}
 .hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+.scanbox{margin:2px 0 14px}
 /* Reiter */
 .tabs{display:flex;gap:6px;margin-top:16px}
 .tab{flex:1;min-width:0;padding:10px 2px;border-radius:10px 10px 0 0;font-weight:600;font-size:14px;white-space:nowrap;text-align:center}
@@ -188,6 +189,11 @@ body.locked>:not(#lock):not(.toast){display:none!important}
 <div id="vForm" class="view">
   <header><div class="row"><button class="ghost" id="fBack">← Abbrechen</button><b id="fTitle" style="margin-left:auto">Neuer Eintrag</b></div></header>
   <main>
+    <div class="scanbox">
+      <button type="button" class="primary" id="scanBtn" style="width:100%">📷 Etikett scannen</button>
+      <input type="file" id="scanFile" accept="image/*" hidden>
+      <div class="hint" id="scanHint"></div>
+    </div>
     <label for="f_name">Name des Whiskys *</label>
     <input id="f_name" placeholder="z. B. Lagavulin 16" autocomplete="off">
 
@@ -637,6 +643,55 @@ TABS.forEach(t=>{
   });
 });
 
+/* ---------- Etikett scannen ---------- */
+const SCAN_PX=1280;
+const SCAN_HINT='Foto von Flasche oder Schachtel: Name, Alter, Alkohol, Art, Region und Jahrgang werden ausgefüllt, Notizen bleiben leer. Das Foto wird zur Auswertung an Google (Gemini) geschickt.';
+function scanHint(){ $('scanHint').textContent=hasAcct()?SCAN_HINT:'Zum Scannen brauchst du ein Konto (Knopf 👥 oben). '+SCAN_HINT; }
+async function shrinkPhoto(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(new Error('Das Foto konnte nicht gelesen werden')); i.src=url; });
+    const k=Math.min(1,SCAN_PX/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.naturalWidth*k)); c.height=Math.max(1,Math.round(img.naturalHeight*k));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg',0.85).split(',')[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+const SCAN_FIELDS=[['name','f_name','Name'],['distillery','f_dist','Destillerie'],['type','f_type','Art'],['abv','f_abv','Alkohol'],['age','f_age','Alter'],['year','f_year','Jahrgang'],['region','f_region','Region']];
+function applyScan(r){
+  const found=SCAN_FIELDS.filter(([k,id])=>{
+    const v=r&&r[k]; if(!v) return false;
+    if(id==='f_type'||id==='f_region'){ return [...$(id).options].some(o=>o.value===String(v)); }
+    return true;
+  });
+  if(!found.length){ toast('Auf dem Foto wurde nichts erkannt'); return; }
+  const clash=found.filter(([k,id])=>{ const cu=$(id).value.trim(); return cu && cu!==String(r[k]); });
+  let skip=new Set();
+  if(clash.length && !confirm('Vorhandene Angaben überschreiben?\n'+clash.map(x=>x[2]).join(', '))) clash.forEach(x=>skip.add(x[0]));
+  const done=[];
+  for(const [k,id,label] of found){
+    if(skip.has(k)) continue;
+    $(id).value=String(r[k]); done.push(label);
+  }
+  $('newRegionRow').hidden=true;
+  toast(done.length?'Erkannt: '+done.join(', ')+' – bitte prüfen':'Nichts geändert');
+}
+let scanning=false;
+async function scanLabel(file){
+  if(scanning||!file) return;
+  if(!hasAcct()){ toast('Zum Scannen brauchst du ein Konto (Knopf 👥 oben)'); return; }
+  scanning=true; const btn=$('scanBtn'); btn.disabled=true; btn.textContent='Lese Etikett …';
+  try{
+    const b64=await shrinkPhoto(file);
+    const r=await http(SB_URL+'/functions/v1/scan-label',{method:'POST',headers:authHeaders(await token()),body:JSON.stringify({image:b64}),timeoutMs:60000});
+    applyScan(r);
+  }catch(e){
+    toast(e.status===404?'Der Scan ist auf dem Server noch nicht eingerichtet':errMsg(e));
+  }finally{ scanning=false; btn.disabled=false; btn.textContent='📷 Etikett scannen'; }
+}
+$('scanBtn').onclick=()=>{ if(!hasAcct()){ toast('Zum Scannen brauchst du ein Konto (Knopf 👥 oben)'); return; } $('scanFile').click(); };
+$('scanFile').onchange=e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; scanLabel(f); };
+
 /* ---------- Region ---------- */
 function optGroup(label,items){
   return `<optgroup label="${esc(label)}">${items.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join('')}</optgroup>`;
@@ -909,7 +964,7 @@ function openForm(id,tid){
   matPending=null; renderMat();
   for(const [k,el] of Object.entries(FIELDS)) $(el).value = cur[k]==null?'':cur[k];
   buildRegionSelect(cur.region||''); $('newRegionRow').hidden=true; $('f_newRegion').value='';
-  $('fTitle').textContent = e?'Eintrag bearbeiten':'Neuer Eintrag';
+  $('fTitle').textContent = e?'Eintrag bearbeiten':'Neuer Eintrag'; scanHint();
   loadTasting(); renderTChips();
   show('vForm');
   if(!e) setTimeout(()=>$('f_name').focus(),50);
@@ -1179,7 +1234,7 @@ const hasAcct=()=>!!(A.uid && A.name && A.refresh);
 
 /* ---------- Netzwerk ---------- */
 async function http(url,opt){
-  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),(opt&&opt.timeoutMs)||15000);
   let res, txt;
   try{ res=await fetch(url,{...opt,signal:ctl.signal}); txt=await res.text(); }
   catch(e){ throw Object.assign(new Error('Keine Verbindung zum Server'),{offline:true}); }
@@ -1220,6 +1275,8 @@ const rpc=(fn,args)=>api('POST','rpc/'+fn,args||{});
 function errMsg(e){
   if(e.offline) return 'Keine Verbindung zum Server';
   const m=String(e.message||'');
+  if(/Freischaltcode ungueltig/.test(m)) return 'Der Freischaltcode stimmt nicht';
+  if(/Freischaltcode ist auf dem Server/.test(m)) return 'Der Freischaltcode ist auf dem Server noch nicht eingerichtet';
   if(/Einladung ungueltig/.test(m)) return 'Einladung ungültig oder abgelaufen';
   if(/selbst einladen/.test(m)) return 'Du kannst dich nicht selbst einladen';
   if(/Code ungueltig/.test(m)) return 'Code ungültig';
@@ -1239,10 +1296,9 @@ async function ensureRecovery(){
   if(A.recoverySet || !A.code || !A.uid) return;
   try{ await rpc('set_recovery_code',{p_code:A.code}); A.recoverySet=true; saveAuth(); }catch(e){}
 }
-async function createAccount(name){
+async function createAccount(name,unlock){
   if(!A.refresh) await anonSignup();
-  try{ await api('POST','profiles',{id:A.uid,display_name:name},'return=minimal'); }
-  catch(e){ if(e.status!==409) throw e; await api('PATCH','profiles?id=eq.'+A.uid,{display_name:name},'return=minimal'); }
+  await rpc('create_profile',{p_name:name,p_code:normLock(unlock)});
   A.name=name; A.code=A.code||newCode(); A.recoverySet=false; saveAuth();
   await ensureRecovery();
 }
@@ -1355,6 +1411,7 @@ function renderFriends(){
     h+=`<div class="card"><h3>Mit Freunden teilen</h3><div class="sub" style="margin-top:6px;line-height:1.5">Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleicht eure Bewertungen. Alles andere bleibt nur auf diesem Gerät.</div></div>`;
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege ein Konto an, dann wird sie angenommen.</div>`;
     h+=`<label for="fr_name">Dein Anzeigename (sehen deine Freunde)</label><input id="fr_name" maxlength="40" autocomplete="off" placeholder="z. B. Flo">
+      ${needUnlockField()?`<label for="fr_unlock">Freischaltcode</label><input id="fr_unlock" type="password" autocomplete="off" placeholder="Code für diese App">${codeBad?'<div class="hint" style="color:var(--danger)">Der Code stimmt nicht oder wurde geändert. Bitte erneut eingeben.</div>':''}`:''}
       <button type="button" class="primary" data-act="create" style="width:100%;margin-top:12px">Konto anlegen</button>`;
     if(PENDING_INV) h+=`<button type="button" data-act="copyinv" style="width:100%;margin-top:10px">Einladungslink kopieren</button><div class="hint">Hast du den Link im Browser statt in der installierten App geöffnet? Dann hat der Browser einen eigenen Speicher. Kopiere den Link und füge ihn in der installierten App unter „Einladung annehmen“ ein.</div>`;
     h+=`<h3 class="sect">Schon ein Konto?</h3><div class="hint" style="margin-top:0">Mit deinem Wiederherstellungscode holst du Konto, Freunde und Freigaben auf dieses Gerät.</div>
@@ -1378,6 +1435,10 @@ function renderFriends(){
   if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
   box.innerHTML=h;
 }
+let codeBad=false;
+const storedUnlock=()=>{ try{ return localStorage.getItem(CKEY)||''; }catch(e){ return ''; } };
+const clearStoredUnlock=()=>{ try{ localStorage.removeItem(CKEY); }catch(e){} };
+const needUnlockField=()=>codeBad||!storedUnlock();
 async function loadFriends(){
   if(!hasAcct()) return;
   try{ await refreshNet(); await ensureRecovery(); syncPending(); }catch(e){}
@@ -1427,7 +1488,11 @@ $('friends').addEventListener('click',async ev=>{
     if(act==='create'){
       const nm=($('fr_name').value||'').trim().replace(/\s+/g,' ').slice(0,40);
       if(!nm){ toast('Bitte einen Namen eingeben'); b.disabled=false; return; }
-      await createAccount(nm); showCode=true;
+      const uc=storedUnlock()||($('fr_unlock')?$('fr_unlock').value:'');
+      if(!normLock(uc)){ toast('Bitte den Freischaltcode eingeben'); b.disabled=false; return; }
+      try{ await createAccount(nm,uc); }
+      catch(e){ if(/Freischaltcode ungueltig/.test(String(e.message))){ clearStoredUnlock(); codeBad=true; } throw e; }
+      clearStoredUnlock(); codeBad=false; showCode=true;
       if(PENDING_INV){ const t=PENDING_INV; PENDING_INV=null; try{ await acceptInvite(t); }catch(e){ toast(errMsg(e)); } }
       else toast('Konto angelegt – notiere dir den Wiederherstellungscode');
       syncPending(); loadFriends();
@@ -1615,6 +1680,7 @@ window.addEventListener('online',()=>{ syncPending(); });
 
 /* ---------- Sperrbildschirm (Freischaltcode, einmal pro Gerät) ---------- */
 const UKEY='whisky-logbuch-unlock-v1';
+const CKEY='whisky-logbuch-unlockcode-v1'; // Code (normalisiert) bis zur Kontoanlage; danach gelöscht
 const LOCK_SALT='0a94709c80a8f9e06434a125f2099cd8';
 const LOCK_HASH='e0f69d7caac78c91c20d38b052b9c183ec5320a745552c5c322efa588d91b28e';
 const normLock=s=>String(s||'').normalize('NFC').toLowerCase().replace(/\s+/g,'');
@@ -1643,7 +1709,7 @@ function showLock(){
     btn.disabled=true; msg.textContent='Prüfe …';
     try{
       if(await lockHash(inp.value)===LOCK_HASH){
-        try{ localStorage.setItem(UKEY,'1'); }catch(e){}
+        try{ localStorage.setItem(UKEY,'1'); if(!hasAcct()) localStorage.setItem(CKEY,normLock(inp.value)); }catch(e){}
         inp.value=''; $('lock').hidden=true; startApp(); return;
       }
       msg.textContent='Der Code stimmt nicht.';
