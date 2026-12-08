@@ -224,6 +224,7 @@ body.locked>:not(#lock):not(.toast){display:none!important}
     <h3 class="sect">Reifung <span class="opt">(optional)</span></h3>
     <div id="matRows"></div>
     <div class="chips"><button type="button" class="chip add" id="matAdd">＋ Reifung hinzufügen</button></div>
+    <div id="fShare"></div>
 
     <h3 class="sect">Verkostungen</h3>
     <div class="chips" id="tchips"></div>
@@ -938,12 +939,29 @@ $('matRows').addEventListener('keydown',ev=>{
 });
 $('matAdd').onclick=()=>{ cur.maturation.push({type:'',cask:'',size:''}); matPending=null; renderMat(); };
 
+let formWasShared=false;
+function renderFormShare(){
+  const box=$('fShare'); if(!box||!cur) return;
+  if(!hasAcct() && !cur.shared && !formWasShared){
+    box.innerHTML=`<div class="tbox"><b style="font-size:15px">Mit Freunden teilen</b><div class="hint">Zum Teilen legst du zuerst über den Knopf 👥 in der Kopfzeile ein Konto an.</div></div>`;
+    return;
+  }
+  box.innerHTML=`<div class="tbox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b style="font-size:15px">Mit Freunden teilen</b><div class="hint" style="margin-top:2px">${cur.shared?'Deine Freunde sehen Bewertung, Noten und Texte aller Verkostungen dieses Whiskys.':'Nicht geteilt – nur auf diesem Gerät.'}</div></div><button type="button" class="switch ${cur.shared?'on':''}" id="fShareSw" role="switch" aria-checked="${!!cur.shared}" aria-label="Mit Freunden teilen"><i></i></button></div></div>`;
+}
+$('fShare').addEventListener('click',ev=>{
+  if(!ev.target.closest('#fShareSw')) return;
+  if(cur.shared && formWasShared && !confirm('Freigabe beenden?\nDeine Freunde sehen den Whisky dann nicht mehr, und alle Kommentare dazu werden gelöscht.')) return;
+  cur.shared=!cur.shared; renderFormShare();
+});
 function openForm(id,tid){
   const e = id ? entries.find(x=>x.id===id) : null;
   cur = e ? JSON.parse(JSON.stringify(e)) : {id:null,maturation:[],tastings:[newTasting(today())]};
   curT = (tid && cur.tastings.find(x=>x.id===tid)) || sortedT(cur)[0];
   if(!Array.isArray(cur.maturation)) cur.maturation=[];
   matPending=null; renderMat();
+  cur.shared=!!cur.shared; formWasShared=!!(e&&e.shared);
+  if(!e && hasAcct()) cur.shared=true;
+  renderFormShare();
   for(const [k,el] of Object.entries(FIELDS)) $(el).value = cur[k]==null?'':cur[k];
   buildRegionSelect(cur.region||''); $('newRegionRow').hidden=true; $('f_newRegion').value='';
   $('fTitle').textContent = e?'Eintrag bearbeiten':'Neuer Eintrag';
@@ -955,7 +973,7 @@ $('btnNew').onclick=()=>openForm(null);
 $('fBack').onclick=()=>{ if(cur&&cur.id) show('vDetail'); else show('vList'); };
 $('rateClear').onclick=()=>{ curT.rating=0; curT.bonus=false; paintPicker(); };
 $('bonusBtn').onclick=()=>{ curT.bonus=!curT.bonus; paintPicker(); };
-$('fSave').onclick=()=>{
+$('fSave').onclick=async()=>{
   collectTasting();
   const name=$('f_name').value.trim();
   if(!name){ toast('Bitte einen Namen eingeben'); $('f_name').focus(); return; }
@@ -970,7 +988,12 @@ $('fSave').onclick=()=>{
   o.region=reg;
   o.maturation=cur.maturation.filter(r=>r.type||r.cask||r.size).map(r=>({type:r.type||'',cask:r.cask||'',size:r.size||''}));
   o.tastings=sortedT(cur);
-  o.shared=!!o.shared; if(o.shared) o.syncDirty=true;
+  o.shared=!!cur.shared;
+  if(o.shared) o.syncDirty=true;
+  if(o.id && formWasShared && !o.shared){
+    try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(o.id),undefined,'return=minimal'); o.remoteId=''; o.syncDirty=false; }
+    catch(er){ toast(errMsg(er)); return; }
+  }
   if(o.id){ entries=entries.map(x=>x.id===o.id?{...o,updated:Date.now()}:x); }
   else { o.id=uid(); o.created=Date.now(); entries.push(o); }
   if(save()){ renderList(); toast('Gespeichert'); openDetail(o.id,curT.id); if(o.shared) syncPending().then(()=>{ if(detailId===o.id) renderSocial(); }); }
