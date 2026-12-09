@@ -20,7 +20,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
-body{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
+body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
 h1{margin:0 0 10px;font-size:22px;letter-spacing:.3px}
 h1 span{color:var(--amber)}
@@ -42,7 +42,7 @@ main{padding:12px 16px}
 .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .tag{font-size:12px;background:var(--card2);border:1px solid var(--line);color:var(--text);padding:2px 8px;border-radius:999px}
 .empty{text-align:center;color:var(--muted);padding:60px 20px;line-height:1.6}
-.fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:32px;line-height:1;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:32px;line-height:1;padding:0;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 /* Sterne */
 .stars{display:inline-flex;align-items:center;gap:2px;vertical-align:middle}
@@ -161,6 +161,21 @@ body.locked>:not(#lock):not(.toast){display:none!important}
 .qrbox{background:#fff;border-radius:14px;padding:6px;width:min(72vw,280px);margin:2px auto 0}
 .qrbox svg{display:block;width:100%;height:auto}
 .code{font:700 19px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;background:var(--card2);border:1px dashed var(--amber);border-radius:10px;padding:12px;text-align:center;margin-top:8px;user-select:all}
+/* Untere Leiste */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.nav button{background:transparent;border:0;border-radius:10px;padding:6px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:11.5px;position:relative;min-width:0}
+.nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{color:var(--amber);font-weight:600}
+.nav .nb{position:absolute;top:1px;left:calc(50% + 7px);background:var(--bonus);color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:0 5px;min-width:16px;line-height:16px;text-align:center}
+.htitle{margin:0;flex:1;font-size:22px;line-height:42px}
+/* Events */
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;flex:none}
+.pill.open{color:var(--amber);border-color:var(--amber)}
+.pill.live{background:var(--amber);color:#2a1a05;border-color:var(--amber)}
+.tag .cnt{color:var(--amber);font-weight:700;margin-left:2px}
+label.ck{display:flex;align-items:center;gap:12px;padding:11px 2px;margin:0;border-bottom:1px solid var(--line);font-size:16px;color:var(--text)}
+label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin:0}
+.avg{font-size:26px;font-weight:700;color:var(--amber)}
 </style>
 </head>
 <body class="locked">
@@ -177,7 +192,6 @@ body.locked>:not(#lock):not(.toast){display:none!important}
         <option value="name">Name A–Z</option>
         <option value="year">Jahrgang</option>
       </select>
-      <button id="btnFriends" class="ghost" aria-label="Freunde">👥</button><button id="btnMenu" class="ghost" aria-label="Menü">⋯</button>
     </div>
   </header>
   <main id="list"></main>
@@ -230,6 +244,7 @@ body.locked>:not(#lock):not(.toast){display:none!important}
     <div class="chips" id="tchips"></div>
 
     <div id="tsec">
+      <div id="fEvBox"></div>
       <label for="f_date">Datum der Verkostung</label>
       <input id="f_date" type="date">
 
@@ -278,10 +293,88 @@ body.locked>:not(#lock):not(.toast){display:none!important}
   <div class="bar"><button class="primary" id="fSave">Speichern</button></div>
 </div>
 
+<!-- EVENTS -->
+<div id="vEvents" class="view">
+  <header><div class="row"><h1 class="htitle">Events</h1><button class="ghost" id="evRefresh">↻ Aktualisieren</button></div></header>
+  <main id="events"></main>
+</div>
+
+<!-- EIN EVENT -->
+<div id="vEvent" class="view">
+  <header><div class="row"><button class="ghost" id="evBack">← Events</button></div></header>
+  <main id="event" class="detail"></main>
+</div>
+
+<!-- WHISKY IM EVENT -->
+<div id="vEW" class="view">
+  <header><div class="row"><button class="ghost" id="ewBack">← Zum Event</button></div></header>
+  <main id="ew" class="detail"></main>
+</div>
+
+<!-- EVENT ANLEGEN / BEARBEITEN -->
+<div id="vEF" class="view">
+  <header><div class="row"><button class="ghost" id="efBack">← Abbrechen</button><b id="efTitle" style="margin-left:auto">Neues Event</b></div></header>
+  <main>
+    <label for="ef_title">Titel *</label>
+    <input id="ef_title" maxlength="80" placeholder="z. B. Whisky-Abend bei Flo" autocomplete="off">
+    <div class="grid2">
+      <div><label for="ef_date">Datum *</label><input id="ef_date" type="date"></div>
+      <div><label for="ef_time">Uhrzeit</label><input id="ef_time" type="time"></div>
+    </div>
+    <label for="ef_place">Ort</label>
+    <input id="ef_place" maxlength="120" autocomplete="off" placeholder="z. B. bei mir">
+    <label for="ef_note">Notiz</label>
+    <textarea id="ef_note" maxlength="1000" placeholder="z. B. Jeder bringt eine Flasche mit"></textarea>
+    <div id="ef_members"></div>
+  </main>
+  <div class="bar"><button class="primary" id="efSave">Speichern</button></div>
+</div>
+
+<!-- WHISKY ZUM EVENT HINZUFÜGEN / BEARBEITEN -->
+<div id="vEWF" class="view">
+  <header><div class="row"><button class="ghost" id="ewfBack">← Abbrechen</button><b id="ewfTitle" style="margin-left:auto">Whisky hinzufügen</b></div></header>
+  <main>
+    <label for="ew_name">Name des Whiskys *</label>
+    <input id="ew_name" list="ew_names" placeholder="z. B. Lagavulin 16" autocomplete="off">
+    <datalist id="ew_names"></datalist>
+    <div class="hint">Wählst du einen Whisky aus deiner Liste, werden seine Angaben übernommen.</div>
+    <label for="ew_dist">Destillerie / Marke</label>
+    <input id="ew_dist" autocomplete="off">
+    <label for="ew_region">Region / Land</label>
+    <input id="ew_region" list="ew_regions" autocomplete="off">
+    <datalist id="ew_regions"></datalist>
+    <div class="grid2">
+      <div><label for="ew_type">Art</label>
+        <select id="ew_type">
+          <option value="">–</option><option>Single Malt</option><option>Blended Malt</option><option>Blend</option>
+          <option>Bourbon</option><option>Rye</option><option>Irish</option><option>Japanese</option><option>Sonstiges</option>
+        </select></div>
+      <div><label for="ew_abv">Alkohol (% vol.)</label><input id="ew_abv" inputmode="decimal" placeholder="43"></div>
+    </div>
+    <div class="grid2">
+      <div><label for="ew_year">Jahrgang</label><input id="ew_year" inputmode="numeric" placeholder="z. B. 2008"></div>
+      <div><label for="ew_age">Alter (Jahre)</label><input id="ew_age" inputmode="numeric" placeholder="z. B. 12"></div>
+    </div>
+  </main>
+  <div class="bar"><button class="primary" id="ewfSave">Speichern</button></div>
+</div>
+
 <!-- FREUNDE -->
 <div id="vFriends" class="view">
-  <header><div class="row"><button class="ghost" id="frBack">← Zurück</button><b style="margin-left:auto">Freunde</b></div></header>
+  <header><div class="row"><h1 class="htitle">Freunde</h1><button class="ghost" id="frRefresh">↻ Aktualisieren</button></div></header>
   <main id="friends"></main>
+</div>
+
+<!-- EIN FREUND -->
+<div id="vFriend" class="view">
+  <header><div class="row"><button class="ghost" id="fdBack">← Freunde</button></div></header>
+  <main id="friend" class="detail"></main>
+</div>
+
+<!-- KONTO -->
+<div id="vAccount" class="view">
+  <header><div class="row"><h1 class="htitle">Konto</h1></div></header>
+  <main id="account"></main>
 </div>
 
 <!-- GETEILTER WHISKY -->
@@ -297,13 +390,13 @@ body.locked>:not(#lock):not(.toast){display:none!important}
   <main id="manage"></main>
 </div>
 
-<!-- MENÜ -->
-<div class="sheet" id="sheet" hidden>
+<!-- TEILNEHMER HINZUFÜGEN -->
+<div class="sheet" id="sheetM" hidden>
   <div class="sheetbox">
-    <button id="mFriends">👥 Freunde &amp; Teilen</button>
-    <button id="mManage">Noten, Regionen &amp; Fässer verwalten</button>
-    <button id="mExport">Backup &amp; Wiederherstellung</button>
-    <button id="mClose" class="ghost">Schließen</button>
+    <b>Teilnehmer hinzufügen</b>
+    <div id="mList"></div>
+    <button id="mAdd" class="primary">Hinzufügen</button>
+    <button id="mCancel" class="ghost">Abbrechen</button>
   </div>
 </div>
 
@@ -370,6 +463,14 @@ body.locked>:not(#lock):not(.toast){display:none!important}
     <button id="bClose" class="ghost">Schließen</button>
   </div>
 </div>
+
+<!-- UNTERE LEISTE -->
+<nav class="nav" id="nav">
+  <button type="button" data-nav="vList" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14l-1.7 14a2 2 0 0 1-2 1.8H8.7a2 2 0 0 1-2-1.8z"/><path d="M6 11h12"/></svg><span>Whiskys</span></button>
+  <button type="button" data-nav="vEvents"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2.5M13.5 14H16M8 17h2.5"/></svg><span>Event</span><i class="nb" id="evBadge" hidden></i></button>
+  <button type="button" data-nav="vFriends"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.5 3-5.4 6-5.4s5.4 1.9 6 5.4"/><circle cx="16.8" cy="9" r="2.6"/><path d="M16.3 13.9c2.6.1 4.3 1.8 4.9 4.8"/></svg><span>Freunde</span></button>
+  <button type="button" data-nav="vAccount"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.7"/><path d="M4.5 20.3c.8-4.1 3.8-6.3 7.5-6.3s6.7 2.2 7.5 6.3"/></svg><span>Konto</span></button>
+</nav>
 
 <input type="file" id="importFile" accept="application/json,.json,text/plain" hidden>
 <div class="toast" id="toast"></div>
@@ -531,10 +632,20 @@ function firstGlyph(s){
   return g;
 }
 
+const NAVOF={vList:'vList',vEvents:'vEvents',vEvent:'vEvents',vEW:'vEvents',vFriends:'vFriends',vFriend:'vFriends',vShared:'vFriends',vAccount:'vAccount',vManage:'vAccount'};
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
   $(v).classList.add('active'); window.scrollTo(0,0);
+  const n=NAVOF[v]; $('nav').hidden=!n;
+  document.querySelectorAll('#nav [data-nav]').forEach(b=>b.classList.toggle('on',b.dataset.nav===n));
 }
+function goTab(v){
+  if(v==='vEvents') openEvents();
+  else if(v==='vFriends') openFriends();
+  else if(v==='vAccount') openAccount();
+  else { show('vList'); renderList(); }
+}
+$('nav').addEventListener('click',ev=>{ const b=ev.target.closest('[data-nav]'); if(b) goTab(b.dataset.nav); });
 
 /* ---------- Sterne ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2l3.1 6.6 7 .7-5.3 4.7 1.4 7-6.2-3.6-6.2 3.6 1.4-7L1.9 9.3l7-.7z"/></svg>';
@@ -789,11 +900,13 @@ function renderDetail(id,tid){
       <div class="cardtop"><div class="sub" style="font-size:14px">${t.date?'Verkostet am '+esc(fmtDate(t.date)):'Ohne Datum'}</div>${ratingHTML(t,22)}</div>
       ${sec('Notiz zum Anlass',t.occasion)}
       ${tabSections(t,map)}${sec('Gesamteindruck / Notizen',t.notes)}
+      ${t.ev&&!t.ev.gone?`<button type="button" class="ghost" data-goew="${esc(t.ev.w)}" style="margin-top:14px;width:100%">Im Event ansehen</button>`:''}
     </div>`;
   return true;
 }
 function openDetail(id,tid){ if(renderDetail(id,tid)){ show('vDetail'); renderSocial(); } }
 $('detail').addEventListener('click',ev=>{
+  const g=ev.target.closest('[data-goew]'); if(g){ openEW(g.dataset.goew); return; }
   const b=ev.target.closest('[data-tid]'); if(!b) return;
   const y=window.scrollY; renderDetail(detailId,b.dataset.tid); window.scrollTo(0,y);
 });
@@ -839,6 +952,8 @@ function loadTasting(){
   $('f_date').value=curT.date||''; $('f_occ').value=curT.occasion||'';
   $('f_nose').value=curT.nose||''; $('f_taste').value=curT.taste||''; $('f_finish').value=curT.finish||'';
   $('f_notes').value=curT.notes||'';
+  const evx=curT.ev&&!curT.ev.gone ? (EV.events.find(x=>x.id===curT.ev.e)||{title:''}) : null;
+  $('fEvBox').innerHTML=evx?`<div class="card note" style="margin:14px 0 0"><b>Event${evx.title?' „'+esc(evx.title)+'“':''}</b><div class="sub" style="margin-top:4px;line-height:1.45">Deine Sterne, der Bonus-Stern und die angekreuzten Noten sehen die anderen Teilnehmer. Deine Texte bleiben privat.</div></div>`:'';
   openG={nose:new Set(),taste:new Set(),finish:new Set()}; addOpen=null;
   buildStarPicker(); paintPicker(); renderAllNotes(); setTab('nose');
 }
@@ -943,7 +1058,7 @@ let formWasShared=false;
 function renderFormShare(){
   const box=$('fShare'); if(!box||!cur) return;
   if(!hasAcct() && !cur.shared && !formWasShared){
-    box.innerHTML=`<div class="tbox"><b style="font-size:15px">Mit Freunden teilen</b><div class="hint">Zum Teilen legst du zuerst über den Knopf 👥 in der Kopfzeile ein Konto an.</div></div>`;
+    box.innerHTML=`<div class="tbox"><b style="font-size:15px">Mit Freunden teilen</b><div class="hint">Zum Teilen legst du zuerst unter „Konto“ ein Konto an.</div></div>`;
     return;
   }
   box.innerHTML=`<div class="tbox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b style="font-size:15px">Mit Freunden teilen</b><div class="hint" style="margin-top:2px">${cur.shared?'Deine Freunde sehen Bewertung, Noten und Texte aller Verkostungen dieses Whiskys.':'Nicht geteilt – nur auf diesem Gerät.'}</div></div><button type="button" class="switch ${cur.shared?'on':''}" id="fShareSw" role="switch" aria-checked="${!!cur.shared}" aria-label="Mit Freunden teilen"><i></i></button></div></div>`;
@@ -953,10 +1068,18 @@ $('fShare').addEventListener('click',ev=>{
   if(cur.shared && formWasShared && !confirm('Freigabe beenden?\nDeine Freunde sehen den Whisky dann nicht mehr, und alle Kommentare dazu werden gelöscht.')) return;
   cur.shared=!cur.shared; renderFormShare();
 });
-function openForm(id,tid){
+let formEv=null;   // {wid,newT,data}: Formular wurde aus einem Event geöffnet
+function openForm(id,tid,ctx){
+  formEv=ctx||null;
   const e = id ? entries.find(x=>x.id===id) : null;
   cur = e ? JSON.parse(JSON.stringify(e)) : {id:null,maturation:[],tastings:[newTasting(today())]};
-  curT = (tid && cur.tastings.find(x=>x.id===tid)) || sortedT(cur)[0];
+  if(!e && ctx && ctx.data){
+    const d=ctx.data;
+    ['name','distillery','region','type','abv','year','age'].forEach(k=>{ cur[k]=d[k]||''; });
+    cur.maturation=(d.maturation||[]).map(r=>({type:r.type||'',cask:r.cask||'',size:r.size||''}));
+  }
+  if(ctx && ctx.newT){ if(e) cur.tastings.push(ctx.newT); else cur.tastings=[ctx.newT]; }
+  curT = (ctx && ctx.newT) || (tid && cur.tastings.find(x=>x.id===tid)) || sortedT(cur)[0];
   if(!Array.isArray(cur.maturation)) cur.maturation=[];
   matPending=null; renderMat();
   cur.shared=!!cur.shared; formWasShared=!!(e&&e.shared);
@@ -964,13 +1087,16 @@ function openForm(id,tid){
   renderFormShare();
   for(const [k,el] of Object.entries(FIELDS)) $(el).value = cur[k]==null?'':cur[k];
   buildRegionSelect(cur.region||''); $('newRegionRow').hidden=true; $('f_newRegion').value='';
-  $('fTitle').textContent = e?'Eintrag bearbeiten':'Neuer Eintrag';
+  $('fTitle').textContent = formEv?'Bewertung im Event':(e?'Eintrag bearbeiten':'Neuer Eintrag');
   loadTasting(); renderTChips();
   show('vForm');
   if(!e) setTimeout(()=>$('f_name').focus(),50);
 }
 $('btnNew').onclick=()=>openForm(null);
-$('fBack').onclick=()=>{ if(cur&&cur.id) show('vDetail'); else show('vList'); };
+$('fBack').onclick=()=>{
+  if(formEv){ const w=formEv.wid; formEv=null; openEW(w); return; }
+  if(cur&&cur.id) show('vDetail'); else { show('vList'); renderList(); }
+};
 $('rateClear').onclick=()=>{ curT.rating=0; curT.bonus=false; paintPicker(); };
 $('bonusBtn').onclick=()=>{ curT.bonus=!curT.bonus; paintPicker(); };
 $('fSave').onclick=async()=>{
@@ -994,9 +1120,24 @@ $('fSave').onclick=async()=>{
     try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(o.id),undefined,'return=minimal'); o.remoteId=''; o.syncDirty=false; }
     catch(er){ toast(errMsg(er)); return; }
   }
+  o.tastings.forEach(t=>{ if(t.ev && !t.ev.gone) t.ev.dirty=true; });
   if(o.id){ entries=entries.map(x=>x.id===o.id?{...o,updated:Date.now()}:x); }
   else { o.id=uid(); o.created=Date.now(); entries.push(o); }
-  if(save()){ renderList(); toast('Gespeichert'); openDetail(o.id,curT.id); if(o.shared) syncPending().then(()=>{ if(detailId===o.id) renderSocial(); }); }
+  if(!save()) return;
+  renderList();
+  if(formEv){
+    const w=formEv.wid; formEv=null;
+    $('fSave').disabled=true;
+    try{ await pushEventRatings(); await refreshEvents(); }catch(er){}
+    $('fSave').disabled=false;
+    const l=linkedT(w);
+    toast(l && l.t.ev.dirty ? 'Gespeichert – wird hochgeladen, sobald du online bist' : 'Bewertung gespeichert');
+    openEW(w); if(o.shared) syncPending();
+    return;
+  }
+  toast('Gespeichert'); openDetail(o.id,curT.id);
+  if(o.shared) syncPending().then(()=>{ if(detailId===o.id) renderSocial(); });
+  else syncPending();
 };
 
 /* ---------- Verwaltung: Noten & Regionen ---------- */
@@ -1056,16 +1197,8 @@ $('manage').addEventListener('change',ev=>{
   const c=S.custom.find(x=>x.name===s.dataset.move); if(!c) return;
   c.group=s.value; saveSettings(); renderManage(); toast('Verschoben nach „'+s.value+'“');
 });
-$('mBack').onclick=()=>{ show('vList'); renderList(); };
+$('mBack').onclick=()=>openAccount();
 
-/* ---------- Menü & Backup ---------- */
-function openSheet(){ $('sheet').hidden=false; }
-function closeSheet(){ $('sheet').hidden=true; }
-$('btnMenu').onclick=openSheet;
-$('mClose').onclick=closeSheet;
-$('sheet').addEventListener('click',e=>{ if(e.target===$('sheet')) closeSheet(); });
-$('mManage').onclick=()=>{ closeSheet(); renderManage(); show('vManage'); };
-$('mExport').onclick=()=>{ closeSheet(); openBackup(); };
 
 /* ---------- Backup ---------- */
 function backupJSON(){ return JSON.stringify({app:'whisky-logbuch',version:5,exported:new Date().toISOString(),entries,settings:S},null,2); }
@@ -1336,6 +1469,9 @@ function errMsg(e){
   if(/selbst einladen/.test(m)) return 'Du kannst dich nicht selbst einladen';
   if(/Code ungueltig/.test(m)) return 'Code ungültig';
   if(/schon ein Profil/.test(m)) return 'Dieses Gerät hat schon ein Konto';
+  if(/event/i.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Events eingerichtet (SQL-Nachtrag für v18 fehlt)';
+  if(/Zu viele Teilnehmer/.test(m)) return 'Maximal 40 Teilnehmer pro Event';
+  if(/Zu viele Whiskys/.test(m)) return 'Maximal 60 Whiskys pro Event';
   if(/Could not find the function|schema cache|does not exist/.test(m)) return 'Der Server ist noch nicht vollständig eingerichtet (SQL-Nachtrag fehlt)';
   if(e.authLost) return 'Dein Konto auf diesem Gerät ist nicht mehr gültig';
   return m||'Unbekannter Fehler';
@@ -1428,6 +1564,7 @@ async function syncPending(){
     for(const e of entries.filter(x=>x.shared && (x.syncDirty||!x.remoteId))){
       try{ await pushShared(e); }catch(er){ if(er.offline||er.authLost) break; }
     }
+    await pushEventRatings();
     for(const lid of [...(A.pendingDel||[])]){
       try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(lid),undefined,'return=minimal');
         A.pendingDel=A.pendingDel.filter(x=>x!==lid); saveAuth(); }
@@ -1455,73 +1592,115 @@ async function acceptInvite(tok){
   return r;
 }
 
-/* ---------- Ansicht: Freunde ---------- */
+/* ---------- Ansichten: Freunde, ein Freund, Konto ---------- */
 const fmtDT=iso=>{ const d=new Date(iso); if(isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 function sharedCardHTML(r,sub){
   const t=latestOf(r.d), meta=[r.d.distillery,r.d.region,r.d.year?('Jg. '+r.d.year):''].filter(Boolean).join(' · ');
   return `<div class="card" data-sid="${esc(r.id)}"><div class="cardtop"><div><h3>${esc(r.d.name)}</h3><div class="sub">${esc(sub||('von '+r.name))}${meta?' · '+esc(meta):''}</div></div>${ratingHTML(t,15)}</div>${noteRowsHTML(t)}</div>`;
 }
+let curFriend=null;
+const isActive=id=>$(id).classList.contains('active');
+function rerender(){
+  if(isActive('vFriends')) renderFriends();
+  if(isActive('vFriend')) renderFriend();
+  if(isActive('vAccount')) renderAccount();
+}
+function noAcctCard(title,text){
+  return `<div class="card"><h3>${esc(title)}</h3><div class="sub" style="margin-top:6px;line-height:1.5">${esc(text)} Dafür brauchst du ein Konto. Es ist anonym, du wählst nur einen Anzeigenamen.</div><button type="button" class="primary" data-act="toacct" style="width:100%;margin-top:12px">Konto anlegen</button></div>`;
+}
 function renderFriends(){
   const box=$('friends'); let h='';
+  $('frRefresh').hidden=!hasAcct();
   if(!hasAcct()){
-    h+=`<div class="card"><h3>Mit Freunden teilen</h3><div class="sub" style="margin-top:6px;line-height:1.5">Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleicht eure Bewertungen. Alles andere bleibt nur auf diesem Gerät.</div></div>`;
+    if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege unter „Konto“ ein Konto an, dann wird sie angenommen.</div>`;
+    h+=noAcctCard('Freunde einladen','Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleicht eure Bewertungen.');
+    box.innerHTML=h; return;
+  }
+  if(NET.err) h+=`<div class="card note">${esc(NET.err)}${NET.authLost&&A.code?`<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button>`:''}</div>`;
+  h+=`<div class="grid2"><button type="button" class="primary" data-act="invite">Freund einladen</button><button type="button" data-act="accept">Einladung annehmen</button></div>`;
+  h+=`<h3 class="sect">Deine Freunde (${NET.friends.length})</h3>`;
+  h+=NET.friends.length
+    ? NET.friends.map(f=>{
+        const n=NET.shared.filter(r=>r.owner===f.id).length;
+        return `<div class="card" data-fid="${esc(f.id)}"><div class="cardtop" style="align-items:center"><div><h3>${esc(f.name)}</h3><div class="sub">${n} geteilte${n===1?'r':''} Whisky${n===1?'':'s'} · seit ${esc(fmtDate((f.since||'').slice(0,10)))}</div></div><span class="arr" style="font-size:22px">›</span></div></div>`;
+      }).join('')
+    : `<div class="hint" style="margin-top:0">Noch keine Freunde. Tippe auf „Freund einladen“ und lass deinen Freund den QR-Code mit der Kamera scannen.</div>`;
+  h+=`<div class="hint" style="margin-top:14px">Tippe einen Freund an, um seine geteilten Whiskys zu sehen. Was du selbst teilst, stellst du bei jedem Whisky mit dem Schalter „Mit Freunden teilen“ ein.</div>`;
+  box.innerHTML=h;
+}
+function openFriend(id){ curFriend=id; show('vFriend'); renderFriend(); }
+function renderFriend(){
+  const box=$('friend'), f=NET.friends.find(x=>x.id===curFriend);
+  if(!f){ box.innerHTML='<div class="empty">Dieser Freund ist nicht mehr in deiner Liste.</div>'; return; }
+  const list=NET.shared.filter(r=>r.owner===f.id).sort((a,b)=>(latestOf(b.d).date||'').localeCompare(latestOf(a.d).date||''));
+  box.innerHTML=`<h2>${esc(f.name)}</h2><div class="sub" style="margin-top:2px">Freund seit ${esc(fmtDate((f.since||'').slice(0,10)))}</div>
+    <h3 class="sect">Geteilte Whiskys (${list.length})</h3>`
+    +(list.length ? list.map(r=>{ const n=r.d.tastings.length, t=latestOf(r.d);
+        return sharedCardHTML(r,(t.date?fmtDate(t.date):'ohne Datum')+(n>1?` · ${n} Verkostungen`:'')); }).join('')
+      : `<div class="hint" style="margin-top:0">${esc(f.name)} hat noch keine Whiskys geteilt.</div>`)
+    +`<button type="button" class="danger" data-rm="${esc(f.id)}" style="width:100%;margin-top:28px">Als Freund entfernen</button>`;
+}
+function renderAccount(){
+  const box=$('account'); let h='';
+  if(!hasAcct()){
+    h+=`<div class="card"><h3>Konto anlegen</h3><div class="sub" style="margin-top:6px;line-height:1.5">Mit einem Konto lädst du Freunde per QR-Code ein, teilst Whiskys und planst Events. Es ist anonym, du wählst nur einen Anzeigenamen. Deine Whiskys bleiben auf diesem Gerät.</div></div>`;
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege ein Konto an, dann wird sie angenommen.</div>`;
     h+=`<label for="fr_name">Dein Anzeigename (sehen deine Freunde)</label><input id="fr_name" maxlength="40" autocomplete="off" placeholder="z. B. Flo">
       <button type="button" class="primary" data-act="create" style="width:100%;margin-top:12px">Konto anlegen</button>`;
-    if(PENDING_INV) h+=`<button type="button" data-act="copyinv" style="width:100%;margin-top:10px">Einladungslink kopieren</button><div class="hint">Hast du den Link im Browser statt in der installierten App geöffnet? Dann hat der Browser einen eigenen Speicher. Kopiere den Link und füge ihn in der installierten App unter „Einladung annehmen“ ein.</div>`;
-    h+=`<h3 class="sect">Schon ein Konto?</h3><div class="hint" style="margin-top:0">Mit deinem Wiederherstellungscode holst du Konto, Freunde und Freigaben auf dieses Gerät.</div>
+    if(PENDING_INV) h+=`<button type="button" data-act="copyinv" style="width:100%;margin-top:10px">Einladungslink kopieren</button><div class="hint">Hast du den Link im Browser statt in der installierten App geöffnet? Dann hat der Browser einen eigenen Speicher. Kopiere den Link und füge ihn in der installierten App unter „Freunde → Einladung annehmen“ ein.</div>`;
+    h+=`<h3 class="sect">Schon ein Konto?</h3><div class="hint" style="margin-top:0">Mit deinem Wiederherstellungscode holst du Konto, Freunde, Freigaben und Events auf dieses Gerät.</div>
       <input id="fr_code" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="margin-top:8px">
       <button type="button" data-act="recover" style="width:100%;margin-top:10px">Konto wiederherstellen</button>`;
-    box.innerHTML=h; return;
+  } else {
+    h+=`<div class="card"><div class="sub">Angemeldet als</div><h3 style="font-size:20px;margin-top:2px">${esc(A.name)}</h3></div>`;
+    if(NET.authLost && A.code) h+=`<div class="card note">${esc(NET.err)}<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button></div>`;
+    h+=`<button type="button" data-act="rename" style="width:100%">Namen ändern</button>
+      <h3 class="sect">Wiederherstellungscode</h3><div class="hint" style="margin-top:0;line-height:1.5">Das Konto liegt nur in diesem Browser bzw. dieser App; Browser und installierte App haben getrennten Speicher. Mit dem Code holst du das Konto auf ein neues Gerät. Danach funktioniert es nur noch dort.</div>
+      <button type="button" data-act="showcode" style="width:100%;margin-top:10px">${showCode?'Code verbergen':'Wiederherstellungscode anzeigen'}</button>`;
+    if(showCode) h+=`<div class="code">${esc(A.code||'–')}</div><div class="hint">Notiere dir den Code an einem sicheren Ort. Wer ihn kennt, kann dein Konto übernehmen.</div><button type="button" data-act="copycode" style="width:100%;margin-top:6px">Code kopieren</button>`;
+    if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
   }
-  h+=`<div class="row" style="justify-content:space-between"><b style="font-size:18px">Hallo ${esc(A.name)}</b><button type="button" class="ghost" data-act="refresh">↻ Aktualisieren</button></div>`;
-  if(NET.err) h+=`<div class="card note" style="margin-top:10px">${esc(NET.err)}${NET.authLost&&A.code?`<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button>`:''}</div>`;
-  h+=`<div class="grid2" style="margin-top:12px"><button type="button" class="primary" data-act="invite">Freund einladen</button><button type="button" data-act="accept">Einladung annehmen</button></div>`;
-  h+=`<h3 class="sect">Freunde (${NET.friends.length})</h3>`;
-  h+=NET.friends.length
-    ? NET.friends.map(f=>`<div class="fr"><span class="mn">${esc(f.name)}<div class="sub">seit ${esc(fmtDate((f.since||'').slice(0,10)))}</div></span><button type="button" class="danger" data-rm="${esc(f.id)}">Entfernen</button></div>`).join('')
-    : `<div class="hint" style="margin-top:0">Noch keine Freunde. Tippe auf „Freund einladen“ und lass deinen Freund den QR-Code mit der Kamera scannen.</div>`;
-  h+=`<h3 class="sect">Von Freunden geteilt</h3>`;
-  h+=NET.shared.length ? NET.shared.map(r=>sharedCardHTML(r)).join('') : `<div class="hint" style="margin-top:0">Noch nichts geteilt. Die Freigabe stellst du im Detail eines Whiskys ein.</div>`;
-  h+=`<h3 class="sect">Konto</h3><div class="hint" style="margin-top:0;line-height:1.5">Angemeldet als <b>${esc(A.name)}</b>. Das Konto liegt nur in diesem Browser bzw. dieser App; Browser und installierte App haben getrennten Speicher. Mit dem Wiederherstellungscode holst du das Konto auf ein neues Gerät. Danach funktioniert es nur noch dort.</div>
-    <button type="button" data-act="rename" style="margin-top:8px">Namen ändern</button>
-    <button type="button" data-act="showcode" style="margin-top:8px">${showCode?'Code verbergen':'Wiederherstellungscode anzeigen'}</button>`;
-  if(showCode) h+=`<div class="code">${esc(A.code||'–')}</div><div class="hint">Notiere dir den Code an einem sicheren Ort. Wer ihn kennt, kann dein Konto übernehmen.</div><button type="button" data-act="copycode" style="margin-top:6px">Code kopieren</button>`;
-  if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
+  h+=`<h3 class="sect">Daten auf diesem Gerät</h3><div class="hint" style="margin-top:0;line-height:1.5">${entries.length} ${entries.length===1?'Whisky':'Whiskys'}. Deine Einträge liegen nur auf diesem Gerät. Mach regelmäßig ein Backup.</div>
+    <button type="button" data-act="backup" style="width:100%;margin-top:10px">Backup &amp; Wiederherstellung</button>
+    <button type="button" data-act="manage" style="width:100%;margin-top:10px">Noten, Regionen &amp; Fässer verwalten</button>
+    <div class="hint" style="margin-top:28px;text-align:center">Whisky-Logbuch · Version 18</div>`;
   box.innerHTML=h;
 }
 async function loadFriends(){
   if(!hasAcct()) return;
   try{ await refreshNet(); await ensureRecovery(); syncPending(); }catch(e){}
-  if($('vFriends').classList.contains('active')) renderFriends();
+  rerender();
 }
 function openFriends(){ show('vFriends'); renderFriends(); loadFriends(); }
-$('btnFriends').onclick=openFriends;
-$('mFriends').onclick=()=>{ closeSheet(); openFriends(); };
-$('frBack').onclick=()=>{ show('vList'); renderList(); };
+function openAccount(){ show('vAccount'); renderAccount(); if(hasAcct()) loadFriends(); }
+$('fdBack').onclick=openFriends;
+$('frRefresh').onclick=async()=>{
+  const b=$('frRefresh'); b.disabled=true; b.textContent='↻ Aktualisiere …';
+  await loadFriends(); b.disabled=false; b.textContent='↻ Aktualisieren';
+  toast(NET.err?NET.err:'Aktualisiert ✓');
+};
 
-$('friends').addEventListener('click',async ev=>{
-  const b=ev.target.closest('button,[data-sid]'); if(!b) return;
-  if(b.dataset.sid){ openShared(b.dataset.sid,'friends'); return; }
+async function onAct(ev){
+  const b=ev.target.closest('button,[data-sid],[data-fid]'); if(!b) return;
+  if(b.dataset.fid){ openFriend(b.dataset.fid); return; }
+  if(b.dataset.sid){ openShared(b.dataset.sid,'friend'); return; }
   if(b.dataset.rm){
     const f=NET.friends.find(x=>x.id===b.dataset.rm); if(!f) return;
-    if(!confirm(`${f.name} als Freund entfernen?\nIhr seht dann gegenseitig keine Whiskys mehr.`)) return;
+    if(!confirm(`${f.name} als Freund entfernen?\nIhr seht dann gegenseitig keine Whiskys mehr. Gemeinsame Events bleiben bestehen.`)) return;
     const [x,y]=A.uid<f.id?[A.uid,f.id]:[f.id,A.uid];
-    try{ await api('DELETE',`friendships?user_a=eq.${x}&user_b=eq.${y}`,undefined,'return=minimal'); await refreshNet(); toast('Freund entfernt'); }
+    try{ await api('DELETE',`friendships?user_a=eq.${x}&user_b=eq.${y}`,undefined,'return=minimal'); await refreshNet(); toast('Freund entfernt'); openFriends(); }
     catch(e){ toast(errMsg(e)); }
-    renderFriends(); return;
+    return;
   }
   const act=b.dataset.act; if(!act) return;
-  if(act==='showcode'){ showCode=!showCode; renderFriends(); return; }
+  if(act==='toacct'){ openAccount(); return; }
+  if(act==='backup'){ openBackup(); return; }
+  if(act==='manage'){ renderManage(); show('vManage'); return; }
+  if(act==='showcode'){ showCode=!showCode; rerender(); return; }
   if(act==='copycode'){ toast(await copyText(A.code)?'Code kopiert':'Kopieren nicht möglich'); return; }
   if(act==='copyinv'){ toast(await copyText(inviteLink(PENDING_INV))?'Link kopiert':'Kopieren nicht möglich'); return; }
   if(act==='invite'){ openInvite(); return; }
   if(act==='accept'){ openAccept(null); return; }
-  if(act==='refresh'){
-    b.disabled=true; b.textContent='↻ Aktualisiere …';
-    await loadFriends(); renderFriends();
-    toast(NET.err?NET.err:'Aktualisiert ✓'); return;
-  }
   if(act==='rename'){
     const raw=prompt('Neuer Anzeigename (sehen deine Freunde):',A.name||''); if(raw===null) return;
     const nm=raw.trim().replace(/\s+/g,' ').slice(0,40);
@@ -1531,8 +1710,9 @@ $('friends').addEventListener('click',async ev=>{
     try{
       await api('PATCH','profiles?id=eq.'+A.uid,{display_name:nm},'return=minimal');
       A.name=nm; saveAuth(); toast('Name geändert ✓');
+      refreshEvents().catch(()=>{});
     }catch(e){ toast(errMsg(e)); }
-    renderFriends(); return;
+    rerender(); return;
   }
   b.disabled=true;
   try{
@@ -1542,22 +1722,23 @@ $('friends').addEventListener('click',async ev=>{
       await createAccount(nm); showCode=true;
       if(PENDING_INV){ const t=PENDING_INV; PENDING_INV=null; try{ await acceptInvite(t); }catch(e){ toast(errMsg(e)); } }
       else toast('Konto angelegt – notiere dir den Wiederherstellungscode');
-      syncPending(); loadFriends();
+      syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
     } else if(act==='recover'){
       await recoverAccount($('fr_code').value); showCode=false; toast('Konto wiederhergestellt');
-      syncPending(); loadFriends();
+      syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
     } else if(act==='relogin'){
       const code=A.code; A={code,pendingDel:A.pendingDel||[]}; saveAuth(); NET.err=''; NET.authLost=false;
       await recoverAccount(code); toast('Wieder angemeldet'); syncPending(); loadFriends();
     }
   }catch(e){ toast(errMsg(e)); }
-  renderFriends();
-});
+  rerender();
+}
+['friends','friend','account'].forEach(id=>$(id).addEventListener('click',onAct));
 
 /* ---------- Einladen (QR) & Annehmen ---------- */
 let invTimer=null;
 async function openInvite(){
-  $('sheetI').hidden=false; $('qrBox').innerHTML=''; $('qrHint').textContent='Einladung wird erstellt …'; $('iShare').hidden=true;
+  $('sheetI').hidden=false; $('qrBox').innerHTML=''; $('qrHint').textContent='Einladung wird erstellt …'; $('iShare').hidden=true; delete $('iShare').dataset.link;
   try{
     const n0=(await api('GET','friendships?select=user_a')).length;
     const tok=String(await rpc('create_invite')), link=inviteLink(tok);
@@ -1567,7 +1748,7 @@ async function openInvite(){
     invTimer=setInterval(async()=>{
       if(Date.now()-t0>15*60000 || $('sheetI').hidden){ clearInterval(invTimer); return; }
       try{ const fs=await api('GET','friendships?select=user_a');
-        if(fs.length>n0){ clearInterval(invTimer); await refreshNet(); closeInvite(); toast('Neuer Freund verbunden 🎉'); renderFriends(); } }catch(e){}
+        if(fs.length>n0){ clearInterval(invTimer); await refreshNet(); closeInvite(); toast('Neuer Freund verbunden 🎉'); rerender(); } }catch(e){}
     },3000);
   }catch(e){ $('qrHint').textContent=errMsg(e); }
 }
@@ -1595,7 +1776,7 @@ $('aOk').onclick=async()=>{
   const tok=aTok||parseInvite($('aCode').value);
   if(!tok){ toast('Das ist kein gültiger Einladungscode'); return; }
   $('aOk').disabled=true;
-  try{ await acceptInvite(tok); PENDING_INV=null; closeA(); if($('vFriends').classList.contains('active')) renderFriends(); }
+  try{ await acceptInvite(tok); PENDING_INV=null; closeA(); rerender(); }
   catch(e){ toast(errMsg(e)); }
   $('aOk').disabled=false;
 };
@@ -1603,7 +1784,7 @@ function handleHash(){
   const m=(location.hash||'').match(/invite=([0-9a-f]{32})/i); if(!m) return;
   PENDING_INV=m[1].toLowerCase();
   try{ history.replaceState({v:1},'',location.href.split('#')[0]); }catch(e){}
-  if(hasAcct()) openAccept(PENDING_INV); else openFriends();
+  if(hasAcct()) openAccept(PENDING_INV); else openAccount();
 }
 
 /* ---------- Geteilten Whisky ansehen & vergleichen ---------- */
@@ -1649,7 +1830,11 @@ $('shared').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-stid]'); if(!b||!shCur) return;
   const y=window.scrollY; renderShared(shCur,b.dataset.stid); window.scrollTo(0,y);
 });
-function sharedBack(){ if(shFrom==='detail' && detailId && entries.some(x=>x.id===detailId)) show('vDetail'); else openFriends(); }
+function sharedBack(){
+  if(shFrom==='detail' && detailId && entries.some(x=>x.id===detailId)) show('vDetail');
+  else if(shFrom==='friend' && curFriend){ show('vFriend'); renderFriend(); }
+  else openFriends();
+}
 $('sBack').onclick=sharedBack;
 
 /* ---------- Kommentare ---------- */
@@ -1720,10 +1905,385 @@ async function toggleShare(){
 $('social').addEventListener('click',ev=>{
   const b=ev.target.closest('button,[data-sid]'); if(!b) return;
   if(b.id==='gShare'){ toggleShare(); return; }
-  if(b.id==='gSetup'){ openFriends(); return; }
+  if(b.id==='gSetup'){ openAccount(); return; }
   if(b.dataset.sid){ openShared(b.dataset.sid,'detail'); }
 });
 window.addEventListener('online',()=>{ syncPending(); });
+
+/* =====================================================================
+   EVENTS: Whisky-Abend planen, gemeinsam bewerten
+   Die eigene Bewertung ist eine Verkostung unter „Whiskys“ (t.ev = {e,w});
+   Sterne, Bonus und Noten gehen an den Server, Texte bleiben lokal.
+   ===================================================================== */
+const EKEY='whisky-logbuch-events-v1', DAY=86400000;
+function emptyEV(){ return {events:[],members:[],whiskys:[],ratings:[],at:0,uid:A.uid||''}; }
+function loadEvCache(){ try{ const c=JSON.parse(localStorage.getItem(EKEY)); if(c && Array.isArray(c.events) && c.uid && c.uid===A.uid) return c; }catch(e){} return emptyEV(); }
+let EV=loadEvCache(), evErr='', curEvent=null, curEW=null, evLoading=null;
+function saveEvCache(){ try{ localStorage.setItem(EKEY,JSON.stringify(EV)); }catch(e){} }
+function cleanNotes(d){ d=d&&typeof d==='object'?d:{}; const o={}; TABS.forEach(x=>{ o[x.notes]=Array.isArray(d[x.notes])?d[x.notes].filter(n=>typeof n==='string').slice(0,60).map(n=>n.slice(0,60)):[]; }); return o; }
+function refreshEvents(){
+  if(!hasAcct()) return Promise.resolve();
+  if(evLoading) return evLoading;
+  evLoading=(async()=>{
+    try{
+      const [ev,mem,wh,ra]=await Promise.all([
+        api('GET','events?select=id,host,title,starts_at,place,note,closed_at,created_at&order=starts_at.desc'),
+        api('GET','event_members?select=event_id,user_id,display_name,added_at'),
+        api('GET','event_whiskys?select=id,event_id,added_by,added_by_name,match_key,data,created_at&order=created_at.asc'),
+        api('GET','event_ratings?select=event_whisky_id,user_id,user_name,rating,bonus,data,updated_at')
+      ]);
+      EV={events:ev,members:mem,
+        whiskys:wh.map(w=>({id:w.id,event_id:w.event_id,added_by:w.added_by,added_by_name:w.added_by_name,match_key:w.match_key,created_at:w.created_at,d:cleanShared(w.data)})),
+        ratings:ra.map(r=>({event_whisky_id:r.event_whisky_id,user_id:r.user_id,user_name:r.user_name,rating:Math.min(5,Math.max(0,+r.rating||0)),bonus:!!r.bonus,d:cleanNotes(r.data)})),
+        at:Date.now(),uid:A.uid};
+      evErr=''; saveEvCache();
+    }catch(e){ evErr=errMsg(e); throw e; }
+    finally{ evLoading=null; updateNavBadge(); }
+  })();
+  return evLoading;
+}
+
+/* ---------- Hilfen ---------- */
+const evStart=e=>Date.parse(e.starts_at)||0;
+const evClosed=e=>!!e.closed_at || Date.now()>evStart(e)+DAY;
+function evStatus(e){ if(evClosed(e)) return ['Abgeschlossen','']; if(Date.now()>=evStart(e)) return ['Läuft','live']; return ['Geplant','open']; }
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'], p2=n=>String(n).padStart(2,'0');
+function evWhen(e){ const d=new Date(evStart(e)); return `${WD[d.getDay()]}, ${p2(d.getDate())}.${p2(d.getMonth()+1)}.${d.getFullYear()} · ${p2(d.getHours())}:${p2(d.getMinutes())} Uhr`; }
+function evLocalDate(e){ const d=new Date(evStart(e)); return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); }
+const evMembers=eid=>EV.members.filter(m=>m.event_id===eid);
+const evWhiskys=eid=>EV.whiskys.filter(w=>w.event_id===eid);
+const ewRatings=wid=>EV.ratings.filter(r=>r.event_whisky_id===wid);
+const myServerRating=wid=>EV.ratings.find(r=>r.event_whisky_id===wid && r.user_id===A.uid);
+function hostName(e){ if(e.host===A.uid) return 'dir'; const m=EV.members.find(x=>x.event_id===e.id&&x.user_id===e.host); return (m&&m.display_name)||'Host'; }
+function linkedT(wid){
+  for(const en of entries){ const t=en.tastings.find(x=>x.ev && !x.ev.gone && x.ev.w===wid); if(t) return {en,t}; }
+  return null;
+}
+function myRatingOf(wid){
+  const l=linkedT(wid); if(l) return {rating:l.t.rating,bonus:l.t.bonus,d:l.t,pending:!!l.t.ev.dirty};
+  const r=myServerRating(wid); return r?{rating:r.rating,bonus:r.bonus,d:r.d,pending:false}:null;
+}
+function ewStats(wid){
+  const rs=ewRatings(wid), st=rs.filter(r=>r.rating>0);
+  const avg=st.length?Math.round(st.reduce((a,r)=>a+r.rating,0)/st.length*10)/10:0;
+  return {n:st.length,all:rs.length,avg,bonus:rs.filter(r=>r.bonus).length};
+}
+function updateNavBadge(){
+  const n=hasAcct()?EV.events.filter(e=>!evClosed(e)).length:0, b=$('evBadge');
+  b.hidden=!n; b.textContent=n;
+}
+function rerenderEv(){
+  if(isActive('vEvents')) renderEvents();
+  if(isActive('vEvent')) renderEvent();
+  if(isActive('vEW')) renderEW();
+}
+async function loadEvents(){ try{ await refreshEvents(); }catch(e){} rerenderEv(); }
+
+/* ---------- Liste der Events ---------- */
+function evCardHTML(e){
+  const [st,cls]=evStatus(e), ws=evWhiskys(e.id), mem=evMembers(e.id);
+  const rated=ws.filter(w=>myRatingOf(w.id)).length;
+  return `<div class="card" data-eid="${esc(e.id)}"><div class="cardtop"><div style="min-width:0"><h3>${esc(e.title)}</h3><div class="sub">${esc(evWhen(e))}${e.place?' · '+esc(e.place):''}</div></div><span class="pill ${cls}">${st}</span></div>
+    <div class="sub" style="margin-top:8px">${e.host===A.uid?'Du bist Host':'Host: '+esc(hostName(e))} · ${mem.length} Teilnehmer · ${ws.length} ${ws.length===1?'Whisky':'Whiskys'}${ws.length?` · ${rated} von ${ws.length} bewertet`:''}</div></div>`;
+}
+function renderEvents(){
+  const box=$('events'); $('evRefresh').hidden=!hasAcct();
+  if(!hasAcct()){ box.innerHTML=noAcctCard('Whisky-Abend planen','Plane einen Abend, lade Freunde ein, und alle bewerten dieselben Whiskys.'); return; }
+  let h=`<button type="button" class="primary" data-act="evnew" style="width:100%">＋ Neues Event</button>`;
+  if(evErr) h+=`<div class="card note" style="margin-top:12px">${esc(evErr)}</div>`;
+  const open=EV.events.filter(e=>!evClosed(e)).sort((a,b)=>evStart(a)-evStart(b));
+  const done=EV.events.filter(evClosed).sort((a,b)=>evStart(b)-evStart(a));
+  if(!EV.events.length) h+=`<div class="empty" style="padding:40px 20px">${EV.at?'Noch keine Events.<br>Lege eines an oder warte, bis dich ein Freund zu seinem Event hinzufügt.':(evErr?'':'Lade …')}</div>`;
+  if(open.length) h+=`<h3 class="sect">Offen</h3>`+open.map(evCardHTML).join('');
+  if(done.length) h+=`<h3 class="sect">Abgeschlossen</h3>`+done.map(evCardHTML).join('');
+  box.innerHTML=h;
+}
+function openEvents(){ show('vEvents'); renderEvents(); loadEvents(); }
+$('evRefresh').onclick=async()=>{
+  const b=$('evRefresh'); b.disabled=true; b.textContent='↻ Aktualisiere …';
+  try{ await pushEventRatings(); await refreshEvents(); toast('Aktualisiert ✓'); }catch(e){ toast(errMsg(e)); }
+  b.disabled=false; b.textContent='↻ Aktualisieren'; rerenderEv();
+};
+
+/* ---------- Ein Event ---------- */
+function ewCardHTML(w,rank){
+  const my=myRatingOf(w.id), st=ewStats(w.id), d=w.d;
+  const meta=[d.distillery,d.age?d.age+' J.':'',d.abv?fmt(d.abv)+' %':''].filter(Boolean).join(' · ');
+  const by=w.added_by===A.uid?'dir':(w.added_by_name||'Teilnehmer');
+  const foot=my ? (my.pending ? 'Wartet auf Upload …' : (st.n ? `Ø ${fmt(st.avg)} aus ${st.n} ${st.n===1?'Bewertung':'Bewertungen'}${st.bonus?` · ${st.bonus}× Bonus`:''}` : 'Noch keine Sterne vergeben'))
+    : 'Bewerte ihn, um die anderen Bewertungen zu sehen';
+  return `<div class="card" data-wid="${esc(w.id)}"><div class="cardtop"><div style="min-width:0"><h3>${rank?rank+'. ':''}${esc(d.name)}</h3><div class="sub">${meta?esc(meta)+' · ':''}von ${esc(by)}</div></div>${my?ratingHTML(my,15):'<span class="pill open">Bewerten</span>'}</div>
+    <div class="sub" style="margin-top:8px">${esc(foot)}</div></div>`;
+}
+function renderEvent(){
+  const e=EV.events.find(x=>x.id===curEvent), box=$('event');
+  if(!e){ box.innerHTML=`<div class="empty">${EV.at?'Dieses Event gibt es nicht mehr, oder du bist nicht mehr dabei.':'Lade …'}</div>`; return; }
+  const host=e.host===A.uid, [st,cls]=evStatus(e);
+  const mem=evMembers(e.id).sort((a,b)=>(b.user_id===e.host)-(a.user_id===e.host)||(a.display_name||'').localeCompare(b.display_name||'','de'));
+  let ws=evWhiskys(e.id), ranked=false;
+  if(evClosed(e) && ws.some(w=>ewStats(w.id).n)){
+    ranked=true;
+    ws=[...ws].sort((a,b)=>(ewStats(b.id).avg-ewStats(a.id).avg)||(ewStats(b.id).bonus-ewStats(a.id).bonus));
+  }
+  let h=`<div class="cardtop" style="align-items:center"><h2 style="min-width:0">${esc(e.title)}</h2><span class="pill ${cls}">${st}</span></div>
+    <div class="sub" style="margin-top:6px;font-size:14px">${esc(evWhen(e))}</div>
+    ${e.place?`<div class="sub" style="font-size:14px;margin-top:2px">Ort: ${esc(e.place)}</div>`:''}
+    <div class="sub" style="font-size:14px;margin-top:2px">${host?'Du bist Host':'Host: '+esc(hostName(e))}</div>
+    ${e.note?`<div class="dl" style="margin-top:12px"><p>${esc(e.note)}</p></div>`:''}`;
+  if(host) h+=`<div class="row" style="margin-top:14px"><button type="button" data-act="evedit" style="flex:1">Bearbeiten</button>${!evClosed(e)?'<button type="button" data-act="evclose" style="flex:1">Abschließen</button>':''}</div>`;
+  if(!evClosed(e)) h+=`<div class="hint">Das Event wird 24 Stunden nach Beginn automatisch abgeschlossen. Bewerten und Ändern geht auch danach noch.</div>`;
+  h+=`<h3 class="sect">Whiskys (${ws.length})${ranked?' <span class="opt">nach Durchschnitt</span>':''}</h3>`;
+  h+=ws.length ? ws.map((w,i)=>ewCardHTML(w,ranked&&ewStats(w.id).n?i+1:0)).join('') : `<div class="hint" style="margin-top:0">Noch keine Whiskys. Jeder Teilnehmer kann Whiskys hinzufügen.</div>`;
+  h+=`<button type="button" data-act="ewnew" style="width:100%;margin-top:4px">＋ Whisky hinzufügen</button>`;
+  h+=`<h3 class="sect">Teilnehmer (${mem.length})</h3>`;
+  h+=mem.map(m=>`<div class="fr"><span class="mn">${esc(m.user_id===A.uid?(A.name||'Du')+' (du)':(m.display_name||'Teilnehmer'))}${m.user_id===e.host?' <span class="pill">Host</span>':''}</span>${host&&m.user_id!==A.uid?`<button type="button" class="ghost" data-mrm="${esc(m.user_id)}" aria-label="Entfernen">✕</button>`:''}</div>`).join('');
+  if(host) h+=`<button type="button" data-act="memadd" style="width:100%;margin-top:12px">＋ Teilnehmer hinzufügen</button>`;
+  h+= host ? `<button type="button" class="danger" data-act="evdel" style="width:100%;margin-top:28px">Event löschen</button>`
+           : `<button type="button" class="danger" data-act="evleave" style="width:100%;margin-top:28px">Event verlassen</button>`;
+  box.innerHTML=h;
+}
+function openEvent(id){ curEvent=id; show('vEvent'); renderEvent(); loadEvents(); }
+$('evBack').onclick=openEvents;
+
+/* ---------- Ein Whisky im Event ---------- */
+function renderEW(){
+  const w=EV.whiskys.find(x=>x.id===curEW), box=$('ew');
+  if(!w){ box.innerHTML=`<div class="empty">${EV.at?'Diesen Whisky gibt es im Event nicht mehr.':'Lade …'}</div>`; return; }
+  const e=EV.events.find(x=>x.id===w.event_id)||{}, d=w.d, map=noteMap();
+  const can=w.added_by===A.uid||e.host===A.uid;
+  const meta=[['Destillerie',d.distillery],['Region / Land',d.region],['Art',d.type],['Jahrgang',d.year],['Alter',d.age?d.age+' Jahre':''],['Alkohol',d.abv?fmt(d.abv)+' % vol.':'']].filter(m=>m[1]);
+  const my=myRatingOf(w.id), server=myServerRating(w.id);
+  let h=`<h2>${esc(d.name)}</h2><div class="sub" style="margin-top:2px">${esc(e.title||'Event')} · hinzugefügt von ${esc(w.added_by===A.uid?'dir':(w.added_by_name||'Teilnehmer'))}</div>
+    ${meta.length?`<div class="meta">${meta.map(m=>`<div><small>${m[0]}</small>${esc(m[1])}</div>`).join('')}</div>`:''}`;
+  if(can) h+=`<div class="row" style="margin-top:14px"><button type="button" data-act="ewedit" style="flex:1">Bearbeiten</button><button type="button" class="danger" data-act="ewdel" style="flex:1">Entfernen</button></div>`;
+  h+=`<div class="tbox"><div class="cardtop"><b style="font-size:15px">Deine Bewertung</b>${my?ratingHTML(my,20):''}</div>`;
+  if(my){
+    h+=tabSections(my.d,map)+(my.pending?`<div class="hint">Wird hochgeladen, sobald du online bist.</div>`:'')
+      +`<button type="button" data-act="ewrate" style="width:100%;margin-top:12px">Bewertung bearbeiten</button>`;
+  } else {
+    h+=`<div class="hint">Sterne, Bonus-Stern und angekreuzte Noten sehen die anderen Teilnehmer. Deine Texte bleiben privat. Die Verkostung landet auch unter „Whiskys“.</div>
+      <button type="button" class="primary" data-act="ewrate" style="width:100%;margin-top:12px">Jetzt bewerten</button>`;
+  }
+  h+=`</div><h3 class="sect">Bewertungen der Teilnehmer</h3>`;
+  if(!server){
+    h+=`<div class="hint" style="margin-top:0;line-height:1.5">${my&&my.pending?'Sobald deine Bewertung hochgeladen ist, siehst du hier die der anderen.':'Bewerte den Whisky zuerst selbst. Danach siehst du, was die anderen vergeben und angekreuzt haben.'}</div>`;
+  } else {
+    const rs=ewRatings(w.id).sort((a,b)=>(b.user_id===A.uid)-(a.user_id===A.uid)||b.rating-a.rating), st=ewStats(w.id);
+    h+=`<div class="card" style="margin-top:4px"><div class="cardtop" style="align-items:center"><div><span class="avg">${st.n?fmt(st.avg):'–'}</span> <span class="sub">Ø aus ${st.n} ${st.n===1?'Bewertung':'Bewertungen'}</span></div>${starsHTML(st.avg,18)}</div>${st.bonus?`<div class="sub" style="margin-top:6px">${bonusStarHTML(14,true)} ${st.bonus}× Bonus-Stern</div>`:''}</div>`;
+    TABS.forEach(x=>{
+      const c=new Map(); rs.forEach(r=>(r.d[x.notes]||[]).forEach(n=>c.set(n,(c.get(n)||0)+1)));
+      if(!c.size) return;
+      const arr=[...c].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'de'));
+      h+=`<div class="dl"><b>${x.label}</b><div class="tags" style="margin-top:4px">${arr.map(([n,k])=>{ const dd=map.get(n); return `<span class="tag">${symHTML(dd)?symHTML(dd)+' ':''}${esc(n)}${rs.length>1?`<span class="cnt">${k}</span>`:''}</span>`; }).join('')}</div></div>`;
+    });
+    h+=`<div class="cmpl" style="margin-top:18px">Einzeln</div>`+rs.map(r=>`<div class="card" style="margin-top:8px"><div class="cardtop"><b>${esc(r.user_id===A.uid?'Du':(r.user_name||'Teilnehmer'))}</b>${ratingHTML(r,15)}</div>${noteRowsHTML(r.d)}</div>`).join('');
+  }
+  box.innerHTML=h;
+}
+function openEW(id){
+  curEW=id; const w=EV.whiskys.find(x=>x.id===id); if(w) curEvent=w.event_id;
+  show('vEW'); renderEW(); loadEvents();
+}
+$('ewBack').onclick=()=>openEvent(curEvent);
+
+/* Bewerten: vorhandene Verkostung öffnen, sonst neue Verkostung beim passenden Whisky anlegen */
+function rateEW(wid){
+  const w=EV.whiskys.find(x=>x.id===wid); if(!w) return;
+  const e=EV.events.find(x=>x.id===w.event_id)||{title:'Event',starts_at:new Date().toISOString(),id:w.event_id};
+  const l=linkedT(wid);
+  if(l){ openForm(l.en.id,l.t.id,{wid}); return; }
+  const nt=newTasting(evLocalDate(e)); nt.occasion=e.title; nt.ev={e:e.id,w:wid};
+  const sr=myServerRating(wid);
+  if(sr){ nt.rating=sr.rating; nt.bonus=sr.bonus; TABS.forEach(x=>{ nt[x.notes]=[...(sr.d[x.notes]||[])]; }); }
+  const ex=entries.find(x=>mk(x.name)===w.match_key);
+  openForm(ex?ex.id:null,null,{wid,newT:nt,data:w.d});
+}
+
+/* Hochladen der eigenen Event-Bewertungen (nur Sterne, Bonus, Noten) */
+let evPushing=null;
+function pushEventRatings(){
+  if(evPushing) return evPushing;
+  evPushing=(async()=>{
+    if(!hasAcct() || navigator.onLine===false) return;
+    for(const en of entries) for(const t of en.tastings){
+      if(!t.ev || t.ev.gone || !t.ev.dirty) continue;
+      try{
+        await api('POST','event_ratings?on_conflict=event_whisky_id,user_id',
+          {event_whisky_id:t.ev.w,user_id:A.uid,rating:t.rating||0,bonus:!!t.bonus,
+           data:{noseNotes:t.noseNotes,tasteNotes:t.tasteNotes,finishNotes:t.finishNotes}},'resolution=merge-duplicates,return=minimal');
+        delete t.ev.dirty; save();
+      }catch(er){
+        if(er.offline||er.authLost) return;
+        if([400,403,404,409].includes(er.status)){ delete t.ev.dirty; t.ev.gone=true; save(); }   // Whisky/Event gibt es nicht mehr
+      }
+    }
+  })().finally(()=>{ evPushing=null; });
+  return evPushing;
+}
+
+/* ---------- Event anlegen / bearbeiten ---------- */
+let efId=null;
+async function openEF(id){
+  efId=id||null;
+  const e=id?EV.events.find(x=>x.id===id):null;
+  $('efTitle').textContent=e?'Event bearbeiten':'Neues Event';
+  const d=e?new Date(evStart(e)):null;
+  $('ef_title').value=e?e.title:''; $('ef_place').value=e?e.place:''; $('ef_note').value=e?e.note:'';
+  $('ef_date').value=e?d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()):today();
+  $('ef_time').value=e?p2(d.getHours())+':'+p2(d.getMinutes()):'19:00';
+  $('ef_members').innerHTML='';
+  show('vEF');
+  if(!e){
+    setTimeout(()=>$('ef_title').focus(),50);
+    $('ef_members').innerHTML=`<h3 class="sect">Teilnehmer</h3><div class="hint">Lade Freunde …</div>`;
+    try{ if(!NET.at || Date.now()-NET.at>60000) await refreshNet(); }catch(er){}
+    if(efId!==null || !isActive('vEF')) return;
+    $('ef_members').innerHTML=`<h3 class="sect">Teilnehmer</h3>`+(NET.friends.length
+      ? `<div class="hint" style="margin-top:0">Wähle Freunde aus. Du kannst auch später noch welche hinzufügen.</div>`+NET.friends.map(f=>`<label class="ck"><input type="checkbox" value="${esc(f.id)}"> ${esc(f.name)}</label>`).join('')
+      : `<div class="hint" style="margin-top:0">${NET.err?esc(NET.err):'Du hast noch keine Freunde. Lade sie unter „Freunde“ ein und füge sie danach hinzu.'}</div>`);
+  }
+}
+$('efBack').onclick=()=>{ if(efId) openEvent(efId); else openEvents(); };
+$('efSave').onclick=async()=>{
+  const title=$('ef_title').value.trim().replace(/\s+/g,' ').slice(0,80);
+  if(!title){ toast('Bitte einen Titel eingeben'); $('ef_title').focus(); return; }
+  const date=$('ef_date').value; if(!date){ toast('Bitte ein Datum wählen'); return; }
+  const t=new Date(date+'T'+($('ef_time').value||'19:00'));
+  if(isNaN(t)){ toast('Datum ungültig'); return; }
+  const body={title,starts_at:t.toISOString(),place:$('ef_place').value.trim().slice(0,120),note:$('ef_note').value.trim().slice(0,1000)};
+  const b=$('efSave'); b.disabled=true;
+  try{
+    if(efId){
+      await api('PATCH','events?id=eq.'+encodeURIComponent(efId),body,'return=minimal');
+      await refreshEvents().catch(()=>{}); toast('Gespeichert'); openEvent(efId);
+    } else {
+      const rows=await api('POST','events',{...body,host:A.uid},'return=representation');
+      const id=(Array.isArray(rows)?rows[0]:rows).id;
+      const sel=[...document.querySelectorAll('#ef_members input:checked')].map(x=>x.value);
+      if(sel.length){
+        try{ await api('POST','event_members',sel.map(u=>({event_id:id,user_id:u})),'return=minimal'); }
+        catch(er){ toast('Event angelegt, aber Teilnehmer konnten nicht hinzugefügt werden: '+errMsg(er),5000); }
+      }
+      await refreshEvents().catch(()=>{});
+      toast('Event angelegt');
+      openEvent(id);
+    }
+  }catch(er){ toast(errMsg(er),4000); }
+  b.disabled=false;
+};
+
+/* ---------- Teilnehmer hinzufügen ---------- */
+async function openMembers(){
+  const e=EV.events.find(x=>x.id===curEvent); if(!e) return;
+  $('mList').innerHTML='<div class="hint">Lade Freunde …</div>'; $('mAdd').hidden=true; $('sheetM').hidden=false;
+  try{ await refreshNet(); }catch(er){ $('mList').innerHTML=`<div class="hint">${esc(errMsg(er))}</div>`; return; }
+  const have=new Set(evMembers(e.id).map(m=>m.user_id));
+  const fr=NET.friends.filter(f=>!have.has(f.id));
+  $('mList').innerHTML=fr.length ? fr.map(f=>`<label class="ck"><input type="checkbox" value="${esc(f.id)}"> ${esc(f.name)}</label>`).join('')
+    : `<div class="hint" style="margin-top:0">${NET.friends.length?'Alle deine Freunde sind schon dabei.':'Du hast noch keine Freunde. Lade sie unter „Freunde“ ein.'}</div>`;
+  $('mAdd').hidden=!fr.length;
+}
+function closeM(){ $('sheetM').hidden=true; }
+$('mCancel').onclick=closeM;
+$('sheetM').addEventListener('click',e=>{ if(e.target===$('sheetM')) closeM(); });
+$('mAdd').onclick=async()=>{
+  const sel=[...document.querySelectorAll('#mList input:checked')].map(x=>x.value);
+  if(!sel.length){ toast('Bitte mindestens einen Freund auswählen'); return; }
+  $('mAdd').disabled=true;
+  try{ await api('POST','event_members',sel.map(u=>({event_id:curEvent,user_id:u})),'return=minimal'); await refreshEvents(); closeM(); toast(sel.length===1?'Teilnehmer hinzugefügt':sel.length+' Teilnehmer hinzugefügt'); rerenderEv(); }
+  catch(er){ toast(errMsg(er)); }
+  $('mAdd').disabled=false;
+};
+
+/* ---------- Whisky zum Event hinzufügen / bearbeiten ---------- */
+let ewfId=null, ewfMat=[];
+const EWF={name:'ew_name',distillery:'ew_dist',region:'ew_region',type:'ew_type',abv:'ew_abv',year:'ew_year',age:'ew_age'};
+function openEWF(id){
+  ewfId=id||null; const w=id?EV.whiskys.find(x=>x.id===id):null;
+  $('ewfTitle').textContent=w?'Whisky bearbeiten':'Whisky hinzufügen';
+  for(const [k,el] of Object.entries(EWF)) $(el).value=w?(w.d[k]||''):'';
+  ewfMat=w?(w.d.maturation||[]):[];
+  const names=[...new Set(entries.map(e=>e.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  $('ew_names').innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');
+  $('ew_regions').innerHTML=[...KNOWN_REGIONS,...S.regions].map(n=>`<option value="${esc(n)}"></option>`).join('');
+  show('vEWF');
+  if(!w) setTimeout(()=>$('ew_name').focus(),50);
+}
+$('ew_name').addEventListener('change',()=>{
+  const v=$('ew_name').value.trim().toLowerCase(); if(!v) return;
+  const e=entries.find(x=>(x.name||'').trim().toLowerCase()===v); if(!e) return;
+  for(const [k,el] of Object.entries(EWF)) if(k!=='name' && !$(el).value && e[k]) $(el).value=e[k];
+  if(!ewfMat.length) ewfMat=(e.maturation||[]).map(r=>({...r}));
+  toast('Angaben aus deiner Liste übernommen');
+});
+$('ewfBack').onclick=()=>{ if(ewfId) openEW(ewfId); else openEvent(curEvent); };
+$('ewfSave').onclick=async()=>{
+  const d={}; for(const [k,el] of Object.entries(EWF)) d[k]=$(el).value.trim().slice(0,200);
+  d.name=d.name.replace(/\s+/g,' '); d.abv=d.abv.replace(',','.'); d.maturation=ewfMat.slice(0,6);
+  if(!d.name){ toast('Bitte einen Namen eingeben'); $('ew_name').focus(); return; }
+  const b=$('ewfSave'); b.disabled=true;
+  try{
+    if(ewfId){
+      await api('PATCH','event_whiskys?id=eq.'+encodeURIComponent(ewfId),{match_key:mk(d.name),data:d},'return=minimal');
+      await refreshEvents().catch(()=>{}); toast('Gespeichert'); openEW(ewfId);
+    } else {
+      const rows=await api('POST','event_whiskys',{event_id:curEvent,added_by:A.uid,match_key:mk(d.name),data:d},'return=representation');
+      const id=(Array.isArray(rows)?rows[0]:rows).id;
+      await refreshEvents().catch(()=>{}); toast('Whisky hinzugefügt'); openEW(id);
+    }
+  }catch(er){ toast(errMsg(er),4000); }
+  b.disabled=false;
+};
+
+/* ---------- Klicks in den Event-Ansichten ---------- */
+async function evAct(ev){
+  const c=ev.target.closest('[data-eid],[data-wid],[data-mrm],[data-act]'); if(!c) return;
+  if(c.dataset.eid){ openEvent(c.dataset.eid); return; }
+  if(c.dataset.wid){ openEW(c.dataset.wid); return; }
+  const e=EV.events.find(x=>x.id===curEvent), w=EV.whiskys.find(x=>x.id===curEW);
+  const run=async(fn,ok)=>{ c.disabled=true; try{ await fn(); await refreshEvents().catch(()=>{}); if(ok) toast(ok); }catch(er){ toast(errMsg(er)); } c.disabled=false; rerenderEv(); };
+  if(c.dataset.mrm){
+    const m=EV.members.find(x=>x.event_id===curEvent&&x.user_id===c.dataset.mrm); if(!m) return;
+    if(!confirm(`${m.display_name||'Teilnehmer'} aus dem Event entfernen?`)) return;
+    await run(()=>api('DELETE',`event_members?event_id=eq.${curEvent}&user_id=eq.${m.user_id}`,undefined,'return=minimal'),'Entfernt');
+    return;
+  }
+  const act=c.dataset.act;
+  if(act==='toacct'){ openAccount(); return; }
+  if(act==='evnew'){ openEF(null); return; }
+  if(act==='evedit'){ openEF(curEvent); return; }
+  if(act==='memadd'){ openMembers(); return; }
+  if(act==='ewnew'){ openEWF(null); return; }
+  if(act==='ewedit'){ openEWF(curEW); return; }
+  if(act==='ewrate'){ rateEW(curEW); return; }
+  if(act==='evclose' && e){
+    if(!confirm('Event jetzt abschließen?\nBewerten und Ändern geht auch danach noch.')) return;
+    await run(()=>api('PATCH','events?id=eq.'+e.id,{closed_at:new Date().toISOString()},'return=minimal'),'Event abgeschlossen');
+    return;
+  }
+  if(act==='evdel' && e){
+    if(!confirm(`„${e.title}“ wirklich löschen?\nDas Event verschwindet für alle Teilnehmer samt allen Bewertungen. Eure Verkostungen unter „Whiskys“ bleiben erhalten.`)) return;
+    c.disabled=true;
+    try{ await api('DELETE','events?id=eq.'+e.id,undefined,'return=minimal'); await refreshEvents().catch(()=>{}); toast('Event gelöscht'); openEvents(); }
+    catch(er){ toast(errMsg(er)); c.disabled=false; }
+    return;
+  }
+  if(act==='evleave' && e){
+    if(!confirm(`„${e.title}“ verlassen?\nDu siehst das Event danach nicht mehr. Deine Verkostungen unter „Whiskys“ bleiben erhalten.`)) return;
+    c.disabled=true;
+    try{ await api('DELETE',`event_members?event_id=eq.${e.id}&user_id=eq.${A.uid}`,undefined,'return=minimal'); await refreshEvents().catch(()=>{}); toast('Event verlassen'); openEvents(); }
+    catch(er){ toast(errMsg(er)); c.disabled=false; }
+    return;
+  }
+  if(act==='ewdel' && w){
+    if(!confirm(`„${w.d.name}“ aus dem Event entfernen?\nAlle Bewertungen dazu werden gelöscht. Verkostungen unter „Whiskys“ bleiben erhalten.`)) return;
+    c.disabled=true;
+    try{ await api('DELETE','event_whiskys?id=eq.'+w.id,undefined,'return=minimal'); await refreshEvents().catch(()=>{}); toast('Entfernt'); openEvent(w.event_id); }
+    catch(er){ toast(errMsg(er)); c.disabled=false; }
+    return;
+  }
+}
+['events','event','ew'].forEach(id=>$(id).addEventListener('click',evAct));
 
 /* ---------- Sperrbildschirm (Freischaltcode, einmal pro Gerät) ---------- */
 const UKEY='whisky-logbuch-unlock-v1';
@@ -1745,7 +2305,8 @@ function isUnlocked(){
 }
 function startApp(){
   document.body.classList.remove('locked');
-  renderList(); handleHash(); setTimeout(syncPending,1500);
+  show('vList'); renderList(); updateNavBadge(); handleHash(); setTimeout(syncPending,1500);
+  if(hasAcct()) setTimeout(()=>{ refreshEvents().then(rerenderEv).catch(()=>{}); },700);
 }
 function showLock(){
   const inp=$('lockIn'), btn=$('lockOk'), msg=$('lockMsg');
@@ -1772,13 +2333,14 @@ function showLock(){
 history.replaceState({v:1},'');
 window.addEventListener('popstate',()=>{
   history.pushState({v:1},'');
-  if(!$('sheetT').hidden){ closeSheetT(); return; }
-  if(!$('sheetI').hidden){ closeInvite(); return; }
-  if(!$('sheetA').hidden){ closeA(); return; }
-  if(!$('sheetB').hidden){ closeB(); return; }
-  if(!$('sheet').hidden){ closeSheet(); return; }
-  if($('vShared').classList.contains('active')){ sharedBack(); return; }
-  if(!$('vList').classList.contains('active')){ show('vList'); renderList(); }
+  for(const [id,fn] of [['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
+    if(!$(id).hidden){ fn(); return; }
+  }
+  const a=document.querySelector('.view.active'), v=a?a.id:'vList';
+  const back={vShared:sharedBack,vFriend:openFriends,vManage:openAccount,vEvent:openEvents,vEW:()=>openEvent(curEvent),
+    vEF:()=>$('efBack').click(),vEWF:()=>$('ewfBack').click(),vForm:()=>$('fBack').click()}[v];
+  if(back){ back(); return; }
+  if(v!=='vList'){ show('vList'); renderList(); }
 });
 history.pushState({v:1},'');
 
