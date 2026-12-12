@@ -192,6 +192,8 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
 .newv h3{font-size:17px;margin:0 0 6px;color:var(--amber)}
 .newv ul{margin:0 0 14px;padding-left:20px;line-height:1.5}
 .newv li{margin:3px 0}
+.invc .row{margin-top:10px}
+.invc .row button{flex:1;padding:8px 6px;font-size:14px}
 </style>
 </head>
 <body class="locked">
@@ -417,6 +419,41 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
     <div id="wList"></div>
     <button id="wAdd" class="primary" disabled>Hinzufügen</button>
     <button id="wCancel" class="ghost">Abbrechen</button>
+  </div>
+</div>
+
+<!-- DATENSCHUTZ -->
+<div class="sheet" id="sheetP" hidden>
+  <div class="sheetbox">
+    <b style="font-size:18px">Datenschutz</b>
+    <div class="newv" style="margin-top:6px">
+      <h3>Was auf dem Server liegt</h3>
+      <div class="hint" style="margin:0 0 6px">Nur wenn du ein Konto hast. Server: Supabase, Rechenzentrum in Frankfurt (EU).</div>
+      <ul>
+        <li>Dein anonymes Konto (zufällige ID, keine E-Mail, kein Passwort) und dein Anzeigename</li>
+        <li>Ein Prüfwert deines Wiederherstellungscodes – nicht der Code selbst</li>
+        <li>Einladungen und Freundschaften</li>
+        <li>Whiskys, die du mit Freunden teilst, mit allen Verkostungen, Noten und Texten, und die Kommentare dazu</li>
+        <li>Events: Titel, Termin, Ort, Notiz, Teilnehmer, Whiskys und Bewertungen (Sterne, Bonus-Stern, Noten, Abgangslänge – keine Texte)</li>
+      </ul>
+      <h3>Was nur auf diesem Handy bleibt</h3>
+      <ul>
+        <li>Whiskys, die du nicht teilst, und deine Texte zu Event-Bewertungen</li>
+        <li>Einstellungen, eigene Noten, Backups und der Freischaltcode</li>
+      </ul>
+      <h3>Wer was sieht</h3>
+      <ul>
+        <li>Freunde sehen deinen Namen und deine geteilten Whiskys, Event-Teilnehmer alles zu ihrem Event. Andere sehen nichts.</li>
+        <li>Der Betreiber dieser App kann als Verwalter des Servers alle Daten auf dem Server einsehen.</li>
+      </ul>
+      <h3>Sonstiges</h3>
+      <ul>
+        <li>Die App lädt nichts von Dritten: keine Werbung, keine Tracker.</li>
+        <li>Ausgeliefert wird sie über GitHub Pages. GitHub und Supabase sind US-Firmen; die Daten liegen in der EU. Wie jeder Webserver protokollieren sie technische Daten wie IP-Adressen.</li>
+        <li>„Teilen“ ausschalten löscht die Kopie eines Whiskys samt Kommentaren. „Konto löschen“ entfernt deine Daten vom Server.</li>
+      </ul>
+    </div>
+    <button id="pClose" class="primary">Schließen</button>
   </div>
 </div>
 
@@ -1528,6 +1565,8 @@ function errMsg(e){
   if(/Code ungueltig/.test(m)) return 'Code ungültig';
   if(/schon ein Profil/.test(m)) return 'Dieses Gerät hat schon ein Konto';
   if(/event/i.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Events eingerichtet (SQL-Nachtrag für v18 fehlt)';
+  if(/my_invites|revoke_invite|delete_my_account/.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Version 19.4 eingerichtet (SQL-Nachtrag fehlt)';
+  if(/Zu viele offene Einladungen/.test(m)) return 'Du hast schon 20 offene Einladungen. Ziehe unter „Freunde“ alte zurück.';
   if(/Zu viele Teilnehmer/.test(m)) return 'Maximal 40 Teilnehmer pro Event';
   if(/Zu viele Whiskys/.test(m)) return 'Maximal 60 Whiskys pro Event';
   if(/Could not find the function|schema cache|does not exist/.test(m)) return 'Der Server ist noch nicht vollständig eingerichtet (SQL-Nachtrag fehlt)';
@@ -1584,7 +1623,11 @@ const latestOf=d=>[...d.tastings].sort((a,b)=>(b.date||'').localeCompare(a.date|
 const sortedOf=d=>[...d.tastings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
 
 /* ---------- Freunde & Geteiltes laden ---------- */
-let NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false};
+let NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null};
+async function loadInvites(){
+  if(!hasAcct()){ NET.invites=null; return; }
+  try{ const r=await rpc('my_invites'); NET.invites=Array.isArray(r)?r:[]; }catch(e){ NET.invites=null; }
+}
 async function refreshNet(){
   try{
     const [fs,ps,sh]=await Promise.all([
@@ -1676,6 +1719,9 @@ function renderFriends(){
   }
   if(NET.err) h+=`<div class="card note">${esc(NET.err)}${NET.authLost&&A.code?`<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button>`:''}</div>`;
   h+=`<div class="grid2"><button type="button" class="primary" data-act="invite">Freund einladen</button><button type="button" data-act="accept">Einladung annehmen</button></div>`;
+  if(NET.invites && NET.invites.length){
+    h+=`<h3 class="sect">Offene Einladungen (${NET.invites.length})</h3>`+NET.invites.map(i=>`<div class="card invc"><div class="sub">Erstellt ${esc(fmtDT(i.created_at))} · gültig bis ${esc(fmtDT(i.expires_at))}</div><div class="row"><button type="button" data-ishare="${esc(i.token)}">Link teilen</button><button type="button" class="danger" data-irev="${esc(i.token)}">Zurückziehen</button></div></div>`).join('');
+  }
   h+=`<h3 class="sect">Deine Freunde (${NET.friends.length})</h3>`;
   h+=NET.friends.length
     ? NET.friends.map(f=>{
@@ -1722,12 +1768,15 @@ function renderAccount(){
     <button type="button" data-act="backup" style="width:100%;margin-top:10px">Backup &amp; Wiederherstellung</button>
     <button type="button" data-act="manage" style="width:100%;margin-top:10px">Noten, Regionen &amp; Fässer verwalten</button>
     <button type="button" data-act="news" style="width:100%;margin-top:10px">Was ist neu?</button>
+    <button type="button" data-act="privacy" style="width:100%;margin-top:10px">Datenschutz</button>
+    ${hasAcct()?`<h3 class="sect">Konto löschen</h3><div class="hint" style="margin-top:0;line-height:1.5">Entfernt dein Konto und deine Daten vom Server. Deine Whiskys auf diesem Handy bleiben erhalten.</div><button type="button" class="danger" data-act="delacct" style="width:100%;margin-top:10px">Konto löschen</button>`:''}
     <div class="hint" style="margin-top:28px;text-align:center">Whisky-Logbuch · Version ${APP_VERSION}</div>`;
   box.innerHTML=h;
 }
 async function loadFriends(){
   if(!hasAcct()) return;
   try{ await refreshNet(); await ensureRecovery(); syncPending(); }catch(e){}
+  await loadInvites();
   rerender();
 }
 function openFriends(){ show('vFriends'); renderFriends(); loadFriends(); }
@@ -1743,6 +1792,17 @@ async function onAct(ev){
   const b=ev.target.closest('button,[data-sid],[data-fid]'); if(!b) return;
   if(b.dataset.fid){ openFriend(b.dataset.fid); return; }
   if(b.dataset.sid){ openShared(b.dataset.sid,'friend'); return; }
+  if(b.dataset.ishare){
+    const link=inviteLink(b.dataset.ishare);
+    try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch: Einladung',text:'Komm in mein Whisky-Logbuch:',url:link}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+    toast(await copyText(link)?'Link kopiert':'Kopieren nicht möglich'); return;
+  }
+  if(b.dataset.irev){
+    if(!confirm('Einladung zurückziehen?\nDer Link funktioniert danach nicht mehr.')) return;
+    b.disabled=true;
+    try{ await rpc('revoke_invite',{p_token:b.dataset.irev}); await loadInvites(); toast('Einladung zurückgezogen'); }catch(e){ toast(errMsg(e)); }
+    rerender(); return;
+  }
   if(b.dataset.rm){
     const f=NET.friends.find(x=>x.id===b.dataset.rm); if(!f) return;
     if(!confirm(`${f.name} als Freund entfernen?\nIhr seht dann gegenseitig keine Whiskys mehr. Gemeinsame Events bleiben bestehen.`)) return;
@@ -1756,6 +1816,8 @@ async function onAct(ev){
   if(act==='backup'){ openBackup(); return; }
   if(act==='manage'){ renderManage(); show('vManage'); return; }
   if(act==='news'){ showNews(CHANGELOG,'Was ist neu?'); return; }
+  if(act==='privacy'){ $('sheetP').hidden=false; $('sheetP').querySelector('.sheetbox').scrollTop=0; return; }
+  if(act==='delacct'){ deleteAccount(b); return; }
   if(act==='showcode'){ showCode=!showCode; rerender(); return; }
   if(act==='copycode'){ toast(await copyText(A.code)?'Code kopiert':'Kopieren nicht möglich'); return; }
   if(act==='copyinv'){ toast(await copyText(inviteLink(PENDING_INV))?'Link kopiert':'Kopieren nicht möglich'); return; }
@@ -1795,6 +1857,26 @@ async function onAct(ev){
 }
 ['friends','friend','account'].forEach(id=>$(id).addEventListener('click',onAct));
 
+function closeP(){ $('sheetP').hidden=true; }
+$('pClose').onclick=closeP;
+$('sheetP').addEventListener('click',e=>{ if(e.target===$('sheetP')) closeP(); });
+async function deleteAccount(b){
+  if(!confirm('Konto löschen?\n\nGelöscht werden auf dem Server: dein Profil, deine Freundschaften, deine geteilten Whiskys samt Kommentaren, deine Kommentare bei Freunden und deine Event-Teilnahmen.\n\nEvents, die du leitest, gehen an den Teilnehmer, der am längsten dabei ist. Deine Event-Bewertungen und Whiskys, die du zu Events hinzugefügt hast, bleiben als „Gelöschtes Konto“.\n\nDeine Whiskys auf diesem Handy bleiben erhalten.')) return;
+  if(!confirm('Wirklich endgültig löschen?\nDas lässt sich nicht rückgängig machen. Dein Wiederherstellungscode funktioniert danach nicht mehr.')) return;
+  b.disabled=true;
+  try{ await rpc('delete_my_account'); }
+  catch(e){ toast(errMsg(e),5000); b.disabled=false; return; }
+  entries.forEach(e=>{ e.shared=false; e.remoteId=''; e.syncDirty=false;
+    e.tastings.forEach(t=>{ if(t.ev){ delete t.ev.dirty; t.ev.gone=true; } }); });
+  save();
+  A={}; saveAuth(); showCode=false;
+  NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null};
+  EV=emptyEV(); try{ localStorage.removeItem(EKEY); }catch(e){}
+  updateNavBadge(); renderList();
+  toast('Konto gelöscht. Deine Whiskys sind weiter auf diesem Handy.',5000);
+  rerender();
+}
+
 /* ---------- Einladen (QR) & Annehmen ---------- */
 let invTimer=null;
 async function openInvite(){
@@ -1803,7 +1885,7 @@ async function openInvite(){
     const n0=(await api('GET','friendships?select=user_a')).length;
     const tok=String(await rpc('create_invite')), link=inviteLink(tok);
     $('qrBox').innerHTML=qrSvg(link); $('iShare').hidden=false; $('iShare').dataset.link=link;
-    $('qrHint').textContent='Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 15 Minuten und nur einmal.';
+    $('qrHint').textContent='Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 7 Tage und nur einmal. Du kannst den Link auch per Nachricht schicken.';
     clearInterval(invTimer); const t0=Date.now();
     invTimer=setInterval(async()=>{
       if(Date.now()-t0>15*60000 || $('sheetI').hidden){ clearInterval(invTimer); return; }
@@ -1812,7 +1894,7 @@ async function openInvite(){
     },3000);
   }catch(e){ $('qrHint').textContent=errMsg(e); }
 }
-function closeInvite(){ clearInterval(invTimer); $('sheetI').hidden=true; }
+function closeInvite(){ clearInterval(invTimer); $('sheetI').hidden=true; loadInvites().then(rerender); }
 $('iClose').onclick=closeInvite;
 $('sheetI').addEventListener('click',e=>{ if(e.target===$('sheetI')) closeInvite(); });
 $('iShare').onclick=async()=>{
@@ -2397,8 +2479,13 @@ $('wAdd').onclick=async()=>{
 };
 
 /* ---------- Was ist neu (erscheint einmal nach einem Update) ---------- */
-const APP_VERSION='19.3', NKEY='whisky-logbuch-seenversion-v1';
+const APP_VERSION='19.4', NKEY='whisky-logbuch-seenversion-v1';
 const CHANGELOG=[
+  {v:'19.4',items:[
+    'Einladungslinks gelten jetzt 7 Tage statt 15 Minuten, und du kannst mehrere gleichzeitig verschicken',
+    'Freunde: offene Einladungen sehen, nochmal teilen oder zurückziehen',
+    'Konto: neuer Abschnitt „Datenschutz“ – was auf dem Server liegt und was nur auf dem Handy bleibt',
+    'Konto: „Konto löschen“ entfernt deine Daten vom Server, deine Whiskys bleiben auf dem Handy']},
   {v:'19.3',items:[
     'Events: „Aus meinen Whiskys“ – eigene Whiskys mit allen Angaben (ohne Noten) mit wenigen Klicks zum Event hinzufügen',
     'Dieses Fenster zeigt ab jetzt nach jedem Update, was neu ist (unter Konto auch zum Nachlesen)']},
@@ -2469,7 +2556,7 @@ function showLock(){
 history.replaceState({v:1},'');
 window.addEventListener('popstate',()=>{
   history.pushState({v:1},'');
-  for(const [id,fn] of [['sheetN',closeN],['sheetW',closeW],['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
+  for(const [id,fn] of [['sheetP',closeP],['sheetN',closeN],['sheetW',closeW],['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
     if(!$(id).hidden){ fn(); return; }
   }
   const a=document.querySelector('.view.active'), v=a?a.id:'vList';
