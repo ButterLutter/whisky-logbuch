@@ -185,6 +185,13 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
 .flt .clk{color:var(--text)}
 .fli{font-size:18px}.fli .clk{width:1.2em;height:1.2em;vertical-align:middle}
 .flenlbl{color:var(--muted);font-size:13px;margin:12px 0 6px}
+#wList{max-height:48vh;overflow:auto;margin:0 -4px;padding:0 4px}
+#wList label.ck .wn{display:block;min-width:0}
+#wList label.ck small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+#wList label.ck.dis{opacity:.45}
+.newv h3{font-size:17px;margin:0 0 6px;color:var(--amber)}
+.newv ul{margin:0 0 14px;padding-left:20px;line-height:1.5}
+.newv li{margin:3px 0}
 </style>
 </head>
 <body class="locked">
@@ -399,6 +406,26 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
 <div id="vManage" class="view">
   <header><div class="row"><button class="ghost" id="mBack">← Zurück</button><b style="margin-left:auto">Noten, Regionen &amp; Fässer</b></div></header>
   <main id="manage"></main>
+</div>
+
+<!-- AUS MEINEN WHISKYS (Event) -->
+<div class="sheet" id="sheetW" hidden>
+  <div class="sheetbox">
+    <b>Aus meinen Whiskys</b>
+    <div class="hint" style="margin-top:0">Übernommen werden Name, Destillerie, Region, Art, Alkohol, Jahrgang, Alter und Reifung – keine Noten oder Bewertungen.</div>
+    <input id="wSearch" type="search" placeholder="Suchen …" autocomplete="off">
+    <div id="wList"></div>
+    <button id="wAdd" class="primary" disabled>Hinzufügen</button>
+    <button id="wCancel" class="ghost">Abbrechen</button>
+  </div>
+</div>
+
+<!-- WAS IST NEU -->
+<div class="sheet" id="sheetN" hidden>
+  <div class="sheetbox">
+    <div id="nBody"></div>
+    <button id="nOk" class="primary">Alles klar</button>
+  </div>
 </div>
 
 <!-- TEILNEHMER HINZUFÜGEN -->
@@ -1694,7 +1721,8 @@ function renderAccount(){
   h+=`<h3 class="sect">Daten auf diesem Gerät</h3><div class="hint" style="margin-top:0;line-height:1.5">${entries.length} ${entries.length===1?'Whisky':'Whiskys'}. Deine Einträge liegen nur auf diesem Gerät. Mach regelmäßig ein Backup.</div>
     <button type="button" data-act="backup" style="width:100%;margin-top:10px">Backup &amp; Wiederherstellung</button>
     <button type="button" data-act="manage" style="width:100%;margin-top:10px">Noten, Regionen &amp; Fässer verwalten</button>
-    <div class="hint" style="margin-top:28px;text-align:center">Whisky-Logbuch · Version 19.2</div>`;
+    <button type="button" data-act="news" style="width:100%;margin-top:10px">Was ist neu?</button>
+    <div class="hint" style="margin-top:28px;text-align:center">Whisky-Logbuch · Version ${APP_VERSION}</div>`;
   box.innerHTML=h;
 }
 async function loadFriends(){
@@ -1727,6 +1755,7 @@ async function onAct(ev){
   if(act==='toacct'){ openAccount(); return; }
   if(act==='backup'){ openBackup(); return; }
   if(act==='manage'){ renderManage(); show('vManage'); return; }
+  if(act==='news'){ showNews(CHANGELOG,'Was ist neu?'); return; }
   if(act==='showcode'){ showCode=!showCode; rerender(); return; }
   if(act==='copycode'){ toast(await copyText(A.code)?'Code kopiert':'Kopieren nicht möglich'); return; }
   if(act==='copyinv'){ toast(await copyText(inviteLink(PENDING_INV))?'Link kopiert':'Kopieren nicht möglich'); return; }
@@ -2070,7 +2099,7 @@ function renderEvent(){
   if(!evClosed(e)) h+=`<div class="hint">Das Event wird 24 Stunden nach Beginn automatisch abgeschlossen. Bewerten und Ändern geht auch danach noch.</div>`;
   h+=`<h3 class="sect">Whiskys (${ws.length})${ranked?' <span class="opt">nach Durchschnitt</span>':''}</h3>`;
   h+=ws.length ? ws.map((w,i)=>ewCardHTML(w,ranked&&ewStats(w.id).n?i+1:0)).join('') : `<div class="hint" style="margin-top:0">Noch keine Whiskys. Jeder Teilnehmer kann Whiskys hinzufügen.</div>`;
-  h+=`<button type="button" data-act="ewnew" style="width:100%;margin-top:4px">＋ Whisky hinzufügen</button>`;
+  h+=`<div class="grid2" style="margin-top:4px"><button type="button" class="primary" data-act="ewmine">Aus meinen Whiskys</button><button type="button" data-act="ewnew">＋ Neuer Whisky</button></div>`;
   h+=`<h3 class="sect">Teilnehmer (${mem.length})</h3>`;
   h+=mem.map(m=>`<div class="fr"><span class="mn">${esc(m.user_id===A.uid?(A.name||'Du')+' (du)':(m.display_name||'Teilnehmer'))}${m.user_id===e.host?' <span class="pill">Host</span>':''}</span>${host&&m.user_id!==A.uid?`<button type="button" class="ghost" data-mrm="${esc(m.user_id)}" aria-label="Entfernen">✕</button>`:''}</div>`).join('');
   if(host) h+=`<button type="button" data-act="memadd" style="width:100%;margin-top:12px">＋ Teilnehmer hinzufügen</button>`;
@@ -2292,6 +2321,7 @@ async function evAct(ev){
   if(act==='evedit'){ openEF(curEvent); return; }
   if(act==='memadd'){ openMembers(); return; }
   if(act==='ewnew'){ openEWF(null); return; }
+  if(act==='ewmine'){ openMine(); return; }
   if(act==='ewedit'){ openEWF(curEW); return; }
   if(act==='ewrate'){ rateEW(curEW); return; }
   if(act==='evclose' && e){
@@ -2323,6 +2353,74 @@ async function evAct(ev){
 }
 ['events','event','ew'].forEach(id=>$(id).addEventListener('click',evAct));
 
+/* ---------- Event: mehrere eigene Whiskys auf einmal hinzufügen ---------- */
+function mineData(e){
+  const d={}; ['name','distillery','region','type','abv','year','age'].forEach(k=>{ d[k]=String(e[k]||'').trim().slice(0,200); });
+  d.name=d.name.replace(/\s+/g,' '); d.abv=d.abv.replace(',','.');
+  d.maturation=(e.maturation||[]).slice(0,6).map(r=>({type:r.type||'',cask:r.cask||'',size:r.size||''}));
+  return d;
+}
+function renderMine(){
+  const have=new Set(evWhiskys(curEvent).map(w=>w.match_key));
+  const q=($('wSearch').value||'').trim().toLowerCase();
+  const sel=mineSel;
+  const list=entries.filter(e=>e.name && (!q || [e.name,e.distillery,e.region].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>(latestT(b).date||'').localeCompare(latestT(a).date||'')||(b.created||0)-(a.created||0));
+  $('wList').innerHTML=list.length ? list.map(e=>{
+      const inEv=have.has(mk(e.name)), meta=[e.distillery,e.age?e.age+' J.':'',latestT(e).date?'zuletzt '+fmtDate(latestT(e).date):''].filter(Boolean).join(' · ');
+      return `<label class="ck${inEv?' dis':''}"><input type="checkbox" value="${esc(e.id)}"${inEv?' disabled':''}${sel.has(e.id)&&!inEv?' checked':''}><span class="wn">${esc(e.name)}<small>${inEv?'Schon im Event':esc(meta)}</small></span></label>`;
+    }).join('')
+    : `<div class="hint" style="margin-top:0">${entries.length?'Nichts gefunden.':'Du hast noch keine Whiskys unter „Whiskys“.'}</div>`;
+  updMine();
+}
+let mineSel=new Set();
+function updMine(){
+  const n=mineSel.size;
+  $('wAdd').disabled=!n; $('wAdd').textContent=n?`${n} ${n===1?'Whisky':'Whiskys'} hinzufügen`:'Hinzufügen';
+}
+function openMine(){ mineSel=new Set(); $('wSearch').value=''; $('wList').innerHTML=''; $('sheetW').hidden=false; renderMine(); }
+function closeW(){ $('sheetW').hidden=true; }
+$('wCancel').onclick=closeW;
+$('sheetW').addEventListener('click',e=>{ if(e.target===$('sheetW')) closeW(); });
+$('wSearch').addEventListener('input',renderMine);
+$('wList').addEventListener('change',e=>{ const c=e.target; if(!c.value) return; if(c.checked) mineSel.add(c.value); else mineSel.delete(c.value); updMine(); });
+$('wAdd').onclick=async()=>{
+  const ids=[...mineSel];
+  const seen=new Set(evWhiskys(curEvent).map(w=>w.match_key)), rows=[];
+  for(const id of ids){ const e=entries.find(x=>x.id===id); if(!e) continue; const d=mineData(e), k=mk(d.name);
+    if(!d.name||seen.has(k)) continue; seen.add(k); rows.push({event_id:curEvent,added_by:A.uid,match_key:k,data:d}); }
+  if(!rows.length){ closeW(); return; }
+  const b=$('wAdd'); b.disabled=true;
+  try{ await api('POST','event_whiskys',rows,'return=minimal'); await refreshEvents().catch(()=>{}); closeW();
+       toast(rows.length===1?'Whisky hinzugefügt':rows.length+' Whiskys hinzugefügt'); rerenderEv(); }
+  catch(er){ toast(errMsg(er),4000); b.disabled=false; }
+};
+
+/* ---------- Was ist neu (erscheint einmal nach einem Update) ---------- */
+const APP_VERSION='19.3', NKEY='whisky-logbuch-seenversion-v1';
+const CHANGELOG=[
+  {v:'19.3',items:[
+    'Events: „Aus meinen Whiskys“ – eigene Whiskys mit allen Angaben (ohne Noten) mit wenigen Klicks zum Event hinzufügen',
+    'Dieses Fenster zeigt ab jetzt nach jedem Update, was neu ist (unter Konto auch zum Nachlesen)']},
+];
+const vcmp=(a,b)=>{ const x=String(a).split('.').map(Number), y=String(b).split('.').map(Number);
+  for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; } return 0; };
+function showNews(list,title){
+  $('nBody').innerHTML=(title?`<b style="font-size:18px">${esc(title)}</b>`:'')+list.map(c=>`<div class="newv" style="margin-top:${title?14:2}px"><h3>Neu in Version ${esc(c.v)}</h3><ul>${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
+  $('sheetN').hidden=false;
+}
+function closeN(){ $('sheetN').hidden=true; try{ localStorage.setItem(NKEY,APP_VERSION); }catch(e){} }
+$('nOk').onclick=closeN;
+$('sheetN').addEventListener('click',e=>{ if(e.target===$('sheetN')) closeN(); });
+function checkNews(){
+  let seen=null; try{ seen=localStorage.getItem(NKEY); }catch(e){}
+  if(seen && vcmp(seen,APP_VERSION)>=0) return;
+  if(!seen && entries.length===0 && !hasAcct()){ try{ localStorage.setItem(NKEY,APP_VERSION); }catch(e){} return; }  // Erstinstallation
+  if(PENDING_INV) return;   // erst die Einladung, das Fenster kommt beim nächsten Öffnen
+  const list=CHANGELOG.filter(c=>!seen ? c.v===APP_VERSION : vcmp(c.v,seen)>0);
+  if(list.length) showNews(list); else closeN();
+}
+
 /* ---------- Sperrbildschirm (Freischaltcode, einmal pro Gerät) ---------- */
 const UKEY='whisky-logbuch-unlock-v1';
 const LOCK_SALT='0a94709c80a8f9e06434a125f2099cd8';
@@ -2343,7 +2441,7 @@ function isUnlocked(){
 }
 function startApp(){
   document.body.classList.remove('locked');
-  show('vList'); renderList(); updateNavBadge(); handleHash(); setTimeout(syncPending,1500);
+  show('vList'); renderList(); updateNavBadge(); handleHash(); checkNews(); setTimeout(syncPending,1500);
   if(hasAcct()) setTimeout(()=>{ refreshEvents().then(rerenderEv).catch(()=>{}); },700);
 }
 function showLock(){
@@ -2371,7 +2469,7 @@ function showLock(){
 history.replaceState({v:1},'');
 window.addEventListener('popstate',()=>{
   history.pushState({v:1},'');
-  for(const [id,fn] of [['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
+  for(const [id,fn] of [['sheetN',closeN],['sheetW',closeW],['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
     if(!$(id).hidden){ fn(); return; }
   }
   const a=document.querySelector('.view.active'), v=a?a.id:'vList';
