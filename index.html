@@ -137,6 +137,8 @@ main{padding:12px 16px}
 #lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
 #lock[hidden]{display:none}
 #lock .lbox{width:100%;max-width:340px;text-align:center;display:flex;flex-direction:column;gap:12px}
+.ucode{font-size:18px;letter-spacing:.06em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ucode.off{color:var(--muted);text-decoration:line-through}
 #lock img{display:block;margin:0 auto;border-radius:20px}
 body.locked>:not(#lock):not(#inst):not(.toast){display:none!important}
 /* Freunde, Teilen, Vergleich, Kommentare */
@@ -456,10 +458,14 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
         <li>Whiskys, die du mit Freunden teilst, mit allen Verkostungen, Noten und Texten, und die Kommentare dazu</li>
         <li>Events: Titel, Termin, Ort, Notiz, Teilnehmer, Whiskys und Bewertungen (Sterne, Bonus-Stern, Noten, Abgangslänge – keine Texte)</li>
       </ul>
+      <div class="hint" style="margin:8px 0 6px">Auch ohne Konto, wenn du mit einem Einmal-Code freigeschaltet wurdest:</div>
+      <ul>
+        <li>Der Code, wann er eingelöst wurde, eine zufällige Kennung und eine Notiz des Betreibers, für wen er war. Legst du ein Konto an, wird der Code damit verknüpft, damit ihr Freunde werdet. Der eingelöste Code bleibt auch nach „Konto löschen“ in der Liste des Betreibers, dann ohne Verknüpfung.</li>
+      </ul>
       <h3>Was nur auf diesem Handy bleibt</h3>
       <ul>
         <li>Whiskys, die du nicht teilst, und deine Texte zu Event-Bewertungen</li>
-        <li>Einstellungen, eigene Noten, Backups und der Freischaltcode</li>
+        <li>Einstellungen, eigene Noten und Backups</li>
       </ul>
       <h3>Wer was sieht</h3>
       <ul>
@@ -474,6 +480,18 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
       </ul>
     </div>
     <button id="pClose" class="primary">Schließen</button>
+  </div>
+</div>
+
+<!-- FREISCHALTCODES (nur Betreiber) -->
+<div class="sheet" id="sheetK" hidden>
+  <div class="sheetbox">
+    <b style="font-size:18px">Freischaltcodes</b>
+    <label for="kWho">Für wen? (optional, siehst nur du)</label>
+    <input id="kWho" maxlength="40" autocomplete="off" placeholder="z. B. Max">
+    <button type="button" id="kNew" class="primary" style="width:100%;margin-top:12px">Neuen Code erstellen</button>
+    <div id="kBody"></div>
+    <button type="button" id="kClose" style="width:100%;margin-top:14px">Schließen</button>
   </div>
 </div>
 
@@ -520,7 +538,7 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
   <div class="lbox">
     <img src="icon-192.png" alt="" width="84" height="84">
     <h1 style="margin:0;font-size:22px">Whisky-Logbuch</h1>
-    <div class="hint" style="margin:0;line-height:1.5">Diese App ist privat. Gib bitte den Freischaltcode ein, den du persönlich bekommen hast.</div>
+    <div class="hint" style="margin:0;line-height:1.5">Diese App ist privat. Gib bitte den Freischaltcode ein, den du bekommen hast. Dafür brauchst du kurz Internet.</div>
     <input id="lockIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Freischaltcode" aria-label="Freischaltcode">
     <label style="display:flex;justify-content:center;align-items:center;gap:8px;font-size:14px;color:var(--muted)"><input type="checkbox" id="lockShow" style="width:auto;margin:0"> Code anzeigen</label>
     <button id="lockOk" class="primary">Freischalten</button>
@@ -1598,6 +1616,8 @@ function errMsg(e){
   if(/schon ein Profil/.test(m)) return 'Dieses Gerät hat schon ein Konto';
   if(/event/i.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Events eingerichtet (SQL-Nachtrag für v18 fehlt)';
   if(/my_invites|revoke_invite|delete_my_account/.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Version 19.4 eingerichtet (SQL-Nachtrag fehlt)';
+  if(/unlock_code|unlock_friend/.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Einmal-Codes eingerichtet (SQL-Nachtrag für 19.7 fehlt)';
+  if(/Zu viele offene Freischaltcodes/.test(m)) return 'Du hast schon 50 offene Codes. Ziehe zuerst alte zurück.';
   if(/Zu viele offene Einladungen/.test(m)) return 'Du hast schon 20 offene Einladungen. Ziehe unter „Freunde“ alte zurück.';
   if(/Zu viele Teilnehmer/.test(m)) return 'Maximal 40 Teilnehmer pro Event';
   if(/Zu viele Whiskys/.test(m)) return 'Maximal 60 Whiskys pro Event';
@@ -1725,6 +1745,77 @@ async function acceptInvite(tok){
   return r;
 }
 
+/* ---------- Freischaltcodes (Einmal-Codes) ----------
+   Betreiber: Codes erstellen, teilen, zurückziehen (wer Betreiber ist, entscheidet der Server).
+   Neues Gerät: Code einlösen (ohne Konto), nach dem Anlegen des Kontos automatisch befreundet. */
+const RKEY='whisky-logbuch-unlockreq-v1';   // {device, host, open}: open = Freundschaft steht noch aus
+let UC=null;   // Codes des Betreibers, null = kein Betreiber oder noch nicht geladen
+function loadReq(){ try{ const r=JSON.parse(localStorage.getItem(RKEY)); if(r && /^[0-9a-f]{32}$/.test(r.device)) return r; }catch(e){} return null; }
+function saveReq(r){ try{ localStorage.setItem(RKEY,JSON.stringify(r)); }catch(e){} }
+const fmtCode=c=>String(c).replace(/^(.{4})(.{4})$/,'$1-$2');
+// Einmal-Code aus der Eingabe lesen, auch wenn die ganze Nachricht eingefügt wurde
+function parseUnlock(s){
+  s=String(s||'');
+  const m=s.match(/(?:^|[^A-Za-z0-9-])([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4})(?![A-Za-z0-9-])/);
+  const t=(m?m[1]:s).toUpperCase().replace(/[\s\-–—]+/g,'');
+  return /^[A-HJ-NP-Z2-9]{8}$/.test(t)?t:null;
+}
+async function redeemUnlock(code){
+  let req=loadReq();
+  if(!req){ const b=new Uint8Array(16); crypto.getRandomValues(b); req={device:Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')}; saveReq(req); }
+  // ohne Konto, nur mit dem öffentlichen Schlüssel
+  const r=await http(SB_URL+'/rest/v1/rpc/redeem_unlock_code',{method:'POST',headers:authHeaders(),body:JSON.stringify({p_code:code,p_device:req.device})});
+  if(r && r.ok) saveReq({device:req.device,host:String(r.host||''),open:true});
+  return r||{ok:false,reason:'invalid'};
+}
+async function claimUnlock(){   // liefert den Namen des neuen Freundes oder ''
+  const req=loadReq(); if(!req || !req.open || !hasAcct()) return '';
+  const r=await rpc('claim_unlock_friend',{p_device:req.device});
+  try{ localStorage.removeItem(RKEY); }catch(e){}
+  return r && r.ok ? String(r.display_name||'') : '';
+}
+const unlockNote=()=>{ const q=loadReq(); return q && q.open ? `<div class="card note">${esc(q.host||'Der Betreiber')} hat dich freigeschaltet. Lege ${isActive('vAccount')?'':'unter „Konto“ '}ein Konto an, dann seid ihr automatisch Freunde.</div>` : ''; };
+async function loadUC(){
+  if(!hasAcct()){ UC=null; return; }
+  const r=await rpc('my_unlock_codes');
+  UC=r && r.admin ? (r.codes||[]) : null;
+}
+const ucOpen=()=>(UC||[]).filter(c=>!c.used_at);
+function renderK(){
+  const open=ucOpen(), used=(UC||[]).filter(c=>c.used_at), day=iso=>fmtDT(iso).slice(0,10);
+  const top=(c,off)=>`<div class="row" style="justify-content:space-between;align-items:baseline"><b class="ucode${off?' off':''}">${esc(fmtCode(c.code))}</b><span class="sub" style="margin:0;text-align:right;min-width:0;overflow-wrap:anywhere">${c.label?'für '+esc(c.label):off&&c.friend_name?esc(c.friend_name):''}</span></div>`;
+  $('kBody').innerHTML=(open.length?`<h3 class="sect">Offen (${open.length})</h3>`+open.map(c=>`<div class="card invc">${top(c)}<div class="sub">Gültig bis ${esc(day(c.expires_at))}</div><div class="row"><button type="button" data-kshare="${esc(c.code)}">Teilen</button><button type="button" class="danger" data-krev="${esc(c.code)}">Zurückziehen</button></div></div>`).join('')
+      :'<div class="hint" style="margin-top:14px">Keine offenen Codes. Jeder Code gilt für ein Gerät und 30 Tage.</div>')
+    +(used.length?`<h3 class="sect">Eingelöst (${used.length})</h3>`+used.map(c=>`<div class="card invc">${top(c,true)}<div class="sub">Eingelöst am ${esc(day(c.used_at))}${c.friend_name?' · ihr seid jetzt Freunde':''}</div></div>`).join(''):'');
+}
+function openK(){ $('kWho').value=''; renderK(); $('sheetK').hidden=false; $('sheetK').querySelector('.sheetbox').scrollTop=0; loadUC().then(()=>{ if(UC) renderK(); }).catch(e=>toast(errMsg(e))); }
+function closeK(){ $('sheetK').hidden=true; rerender(); }
+$('kClose').onclick=closeK;
+$('kNew').onclick=async()=>{
+  const b=$('kNew'); b.disabled=true;
+  try{
+    await rpc('create_unlock_code',{p_label:$('kWho').value.trim().replace(/\s+/g,' ').slice(0,40)});
+    $('kWho').value=''; $('kWho').blur(); await loadUC(); renderK(); toast('Code erstellt – jetzt teilen');
+  }catch(e){ toast(errMsg(e)); }
+  b.disabled=false;
+};
+const unlockMsg=c=>`Hier ist mein Whisky-Logbuch: ${location.href.split(/[#?]/)[0].replace(/index\.html$/,'')}\nDein Freischaltcode: ${fmtCode(c)}\nBitte zuerst die App installieren und den Code dann dort eingeben. Er funktioniert nur einmal und ist 30 Tage gültig.`;
+$('sheetK').addEventListener('click',async ev=>{
+  if(ev.target===$('sheetK')){ closeK(); return; }
+  const b=ev.target.closest('button'); if(!b) return;
+  if(b.dataset.kshare){
+    const text=unlockMsg(b.dataset.kshare);
+    try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch',text}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+    toast(await copyText(text)?'Nachricht mit Link und Code kopiert':'Kopieren nicht möglich'); return;
+  }
+  if(b.dataset.krev){
+    if(!confirm(`Code ${fmtCode(b.dataset.krev)} zurückziehen?\nEr funktioniert danach nicht mehr.`)) return;
+    b.disabled=true;
+    try{ await rpc('revoke_unlock_code',{p_code:b.dataset.krev}); await loadUC(); toast(ucOpen().some(c=>c.code===b.dataset.krev)?'Nicht möglich':(UC||[]).some(c=>c.code===b.dataset.krev)?'Der Code wurde inzwischen eingelöst':'Code zurückgezogen'); }catch(e){ toast(errMsg(e)); }
+    renderK();
+  }
+});
+
 /* ---------- Ansichten: Freunde, ein Freund, Konto ---------- */
 const fmtDT=iso=>{ const d=new Date(iso); if(isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 function sharedCardHTML(r,sub){
@@ -1745,6 +1836,7 @@ function renderFriends(){
   const box=$('friends'); let h='';
   $('frRefresh').hidden=!hasAcct();
   if(!hasAcct()){
+    h+=unlockNote();
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege unter „Konto“ ein Konto an, dann wird sie angenommen.</div>`;
     h+=noAcctCard('Freunde einladen','Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleicht eure Bewertungen.');
     box.innerHTML=h; return;
@@ -1780,6 +1872,7 @@ function renderAccount(){
   const box=$('account'); let h='';
   if(!hasAcct()){
     h+=`<div class="card"><h3>Konto anlegen</h3><div class="sub" style="margin-top:6px;line-height:1.5">Mit einem Konto lädst du Freunde per QR-Code ein, teilst Whiskys und planst Events. Es ist anonym, du wählst nur einen Anzeigenamen. Deine Whiskys bleiben auf diesem Gerät.</div></div>`;
+    h+=unlockNote();
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege ein Konto an, dann wird sie angenommen.</div>`;
     h+=`<label for="fr_name">Dein Anzeigename (sehen deine Freunde)</label><input id="fr_name" maxlength="40" autocomplete="off" placeholder="z. B. Flo">
       <button type="button" class="primary" data-act="create" style="width:100%;margin-top:12px">Konto anlegen</button>`;
@@ -1796,6 +1889,8 @@ function renderAccount(){
     if(showCode) h+=`<div class="code">${esc(A.code||'–')}</div><div class="hint">Notiere dir den Code an einem sicheren Ort. Wer ihn kennt, kann dein Konto übernehmen.</div><button type="button" data-act="copycode" style="width:100%;margin-top:6px">Code kopieren</button>`;
     if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
   }
+  if(hasAcct() && UC) h+=`<h3 class="sect">Freischaltcodes</h3><div class="hint" style="margin-top:0;line-height:1.5">Schalte Freunde für die App frei. Jeder Code gilt für ein Gerät und 30 Tage. Diesen Bereich siehst nur du.</div>
+    <button type="button" data-act="ucodes" style="width:100%;margin-top:10px">Freischaltcodes verwalten${ucOpen().length?` (${ucOpen().length} offen)`:''}</button>`;
   h+=`<h3 class="sect">Daten auf diesem Gerät</h3><div class="hint" style="margin-top:0;line-height:1.5">${entries.length} ${entries.length===1?'Whisky':'Whiskys'}. Deine Einträge liegen nur auf diesem Gerät. Mach regelmäßig ein Backup.</div>
     <button type="button" data-act="backup" style="width:100%;margin-top:10px">Backup &amp; Wiederherstellung</button>
     <button type="button" data-act="manage" style="width:100%;margin-top:10px">Noten, Regionen &amp; Fässer verwalten</button>
@@ -1808,8 +1903,10 @@ function renderAccount(){
 }
 async function loadFriends(){
   if(!hasAcct()) return;
+  try{ const n=await claimUnlock(); if(n) toast(`Du und ${n} seid jetzt Freunde 🎉`); }catch(e){}   // falls es beim Anlegen nicht geklappt hat
   try{ await refreshNet(); await ensureRecovery(); syncPending(); }catch(e){}
   await loadInvites();
+  try{ await loadUC(); }catch(e){}   // offline oder SQL-Nachtrag fehlt: Stand behalten
   rerender();
 }
 function openFriends(){ show('vFriends'); renderFriends(); loadFriends(); }
@@ -1852,6 +1949,7 @@ async function onAct(ev){
   if(act==='install'){ showInst(null); return; }
   if(act==='privacy'){ $('sheetP').hidden=false; $('sheetP').querySelector('.sheetbox').scrollTop=0; return; }
   if(act==='delacct'){ deleteAccount(b); return; }
+  if(act==='ucodes'){ openK(); return; }
   if(act==='showcode'){ showCode=!showCode; rerender(); return; }
   if(act==='copycode'){ toast(await copyText(A.code)?'Code kopiert':'Kopieren nicht möglich'); return; }
   if(act==='copyinv'){ toast(await copyText(inviteLink(PENDING_INV))?'Link kopiert':'Kopieren nicht möglich'); return; }
@@ -1876,8 +1974,9 @@ async function onAct(ev){
       const nm=($('fr_name').value||'').trim().replace(/\s+/g,' ').slice(0,40);
       if(!nm){ toast('Bitte einen Namen eingeben'); b.disabled=false; return; }
       await createAccount(nm); showCode=true;
+      let host=''; try{ host=await claimUnlock(); }catch(e){}
       if(PENDING_INV){ const t=PENDING_INV; PENDING_INV=null; try{ await acceptInvite(t); }catch(e){ toast(errMsg(e)); } }
-      else toast('Konto angelegt – notiere dir den Wiederherstellungscode');
+      else toast(host?`Konto angelegt, du und ${host} seid jetzt Freunde 🎉 Notiere dir den Wiederherstellungscode.`:'Konto angelegt – notiere dir den Wiederherstellungscode',host?5000:undefined);
       syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
     } else if(act==='recover'){
       await recoverAccount($('fr_code').value); showCode=false; toast('Konto wiederhergestellt');
@@ -1895,6 +1994,7 @@ function closeP(){ $('sheetP').hidden=true; }
 $('pClose').onclick=closeP;
 $('sheetP').addEventListener('click',e=>{ if(e.target===$('sheetP')) closeP(); });
 async function deleteAccount(b){
+  if(UC && !confirm('Du bist der Betreiber der App. Mit dem Konto verschwinden auch alle Freischaltcodes, und du kannst keine neuen mehr erstellen, bis du das SQL-Skript für ein neues Konto ausführst.\n\nTrotzdem weiter?')) return;
   if(!confirm('Konto löschen?\n\nGelöscht werden auf dem Server: dein Profil, deine Freundschaften, deine geteilten Whiskys samt Kommentaren, deine Kommentare bei Freunden und deine Event-Teilnahmen.\n\nEvents, die du leitest, gehen an den Teilnehmer, der am längsten dabei ist. Deine Event-Bewertungen und Whiskys, die du zu Events hinzugefügt hast, bleiben als „Gelöschtes Konto“.\n\nDeine Whiskys auf diesem Handy bleiben erhalten.')) return;
   if(!confirm('Wirklich endgültig löschen?\nDas lässt sich nicht rückgängig machen. Dein Wiederherstellungscode funktioniert danach nicht mehr.')) return;
   b.disabled=true;
@@ -1903,7 +2003,7 @@ async function deleteAccount(b){
   entries.forEach(e=>{ e.shared=false; e.remoteId=''; e.syncDirty=false;
     e.tastings.forEach(t=>{ if(t.ev){ delete t.ev.dirty; t.ev.gone=true; } }); });
   save();
-  A={}; saveAuth(); showCode=false;
+  A={}; saveAuth(); showCode=false; UC=null;
   NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null};
   EV=emptyEV(); try{ localStorage.removeItem(EKEY); }catch(e){}
   updateNavBadge(); renderList();
@@ -2585,8 +2685,10 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 /* ---------- Was ist neu (erscheint einmal nach einem Update) ---------- */
-const APP_VERSION='19.6', NKEY='whisky-logbuch-seenversion-v1';
+const APP_VERSION='19.7', NKEY='whisky-logbuch-seenversion-v1';
 const CHANGELOG=[
+  {v:'19.7',items:[
+    'Neue Geräte lassen sich jetzt mit einem Einmal-Code freischalten']},
   {v:'19.6',items:[
     'Installations-Hilfe: Wer die App im Browser öffnet, bekommt eine Anleitung (iPhone Schritt für Schritt, Android mit „App installieren“-Knopf)',
     'Einladungslinks: Hinweis „erst installieren, dann in der App annehmen“, damit kein Konto im Browser entsteht',
@@ -2650,14 +2752,21 @@ function showLock(){
   const go=async()=>{
     if(!normLock(inp.value)) return;
     btn.disabled=true; msg.textContent='Prüfe …';
+    const enter=()=>{ try{ localStorage.setItem(UKEY,'1'); }catch(e){} inp.value=''; $('lock').hidden=true; startApp(); };
+    const one=parseUnlock(inp.value);
     try{
-      if(await lockHash(inp.value)===LOCK_HASH){
-        try{ localStorage.setItem(UKEY,'1'); }catch(e){}
-        inp.value=''; $('lock').hidden=true; startApp(); return;
-      }
+      if(await lockHash(inp.value)===LOCK_HASH){ enter(); return; }   // Hauptcode, geht auch offline
       msg.textContent='Der Code stimmt nicht.';
     }catch(e){
       msg.textContent=window.isSecureContext?'Der Code konnte nicht geprüft werden.':'Dieses Gerät kann den Code hier nicht prüfen (keine sichere Verbindung).';
+    }
+    if(one){
+      msg.textContent='Prüfe …';
+      try{
+        const r=await redeemUnlock(one);
+        if(r.ok){ enter(); return; }
+        msg.textContent=r.reason==='used'?'Dieser Code wurde schon verwendet. Bitte um einen neuen.':r.reason==='expired'?'Dieser Code ist abgelaufen. Bitte um einen neuen.':'Der Code stimmt nicht.';
+      }catch(e){ msg.textContent=e.offline?'Keine Verbindung. Zum Freischalten brauchst du kurz Internet.':errMsg(e); }
     }
     btn.disabled=false; inp.focus(); inp.select();
   };
@@ -2729,7 +2838,7 @@ history.replaceState({v:1},'');
 window.addEventListener('popstate',()=>{
   history.pushState({v:1},'');
   if(!$('inst').hidden && !instThen){ closeInst(); return; }
-  for(const [id,fn] of [['sheetC',closeC],['sheetP',closeP],['sheetN',closeN],['sheetW',closeW],['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
+  for(const [id,fn] of [['sheetK',closeK],['sheetC',closeC],['sheetP',closeP],['sheetN',closeN],['sheetW',closeW],['sheetT',closeSheetT],['sheetI',closeInvite],['sheetA',closeA],['sheetB',closeB],['sheetM',closeM]]){
     if(!$(id).hidden){ fn(); return; }
   }
   const a=document.querySelector('.view.active'), v=a?a.id:'vList';
