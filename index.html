@@ -19,6 +19,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+html{color-scheme:dark}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
 body{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(12px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
@@ -34,6 +35,9 @@ button{font:inherit;color:var(--text);background:var(--card2);border:1px solid v
 button.primary{background:var(--amber);color:#2a1a05;border-color:var(--amber);font-weight:700}
 button.danger{color:var(--danger);border-color:var(--danger);background:transparent}
 button.ghost{background:transparent}
+button:disabled{opacity:.5}
+h2,h3,.sub,.meta div,.tag,.dl p{overflow-wrap:anywhere}
+.sub.clip{overflow-wrap:normal}
 main{padding:12px 16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 14px;margin-bottom:12px}
 .card:active{background:var(--card2)}
@@ -60,6 +64,8 @@ main{padding:12px 16px}
 .bonusbtn.on{border-color:var(--bonus);background:rgba(226,87,59,.15)}
 .rv{font-weight:700;color:var(--amber);min-width:44px}
 .cardtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.cardtop>div:first-child{min-width:0}
+.cardtop>.rating,.cardtop>.stars{flex:none}
 .rating{white-space:nowrap;text-align:right}
 .rating .num{font-size:13px;color:var(--amber);font-weight:700;display:block;margin-top:2px}
 .rating .num.b{color:var(--bonus)}
@@ -94,6 +100,7 @@ main{padding:12px 16px}
 .sy{width:1.5em;height:1.5em;vertical-align:-.36em;margin:-.2em 0;flex:none;overflow:visible}
 .sy .s,.sy .t{fill:none;stroke-width:1.5px;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
 .sy .s{stroke:var(--text)}.sy .t{stroke:var(--g,var(--amber))}.sy .f{fill:var(--g,var(--amber))}
+.chip.on .em .sy .s{stroke:#2a1a05}.chip.on .em .sy .t{stroke:#7a2e0a}.chip.on .em .sy .f{fill:#7a2e0a}
 .chip .em .sy{width:1.85em;height:1.85em;vertical-align:-.5em;margin:-.45em 0}
 .tag .sy{width:1.6em;height:1.6em;vertical-align:-.4em;margin:-.3em 0}
 .chip{display:inline-flex;align-items:center}.chip .em{display:inline-flex;align-items:center}.chip .em .sy{vertical-align:baseline}
@@ -105,7 +112,9 @@ main{padding:12px 16px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:6}
 .bar button{flex:1;min-width:0;padding:10px 6px;font-size:15px;white-space:nowrap}
 #dDel{flex:.8}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(100px + env(safe-area-inset-bottom));background:#000d;color:#fff;padding:10px 16px;border-radius:999px;z-index:40;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.tapwait .bar{pointer-events:none}
+@media(max-width:345px){.bar{gap:6px;padding-left:10px;padding-right:10px}.bar button{font-size:13px;padding:11px 3px}.tab{font-size:13px}.tab i{padding:1px 4px;margin-left:1px}}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;width:fit-content;bottom:calc(100px + env(safe-area-inset-bottom));background:#000d;color:#fff;padding:10px 16px;border-radius:22px;z-index:120;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.show{opacity:1}
 .detail h2{margin:0}
 .dl{margin-top:16px}
@@ -161,6 +170,7 @@ body.locked>:not(#lock):not(#inst):not(.toast){display:none!important}
 .cmh .x{margin-left:auto;padding:2px 9px}
 .cm p{margin:4px 0 0;white-space:pre-wrap;line-height:1.45;overflow-wrap:anywhere}
 .qrbox{background:#fff;border-radius:14px;padding:6px;width:min(72vw,280px);margin:2px auto 0}
+.qrbox:empty{display:none}
 .qrbox svg{display:block;width:100%;height:auto}
 .code{font:700 19px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;background:var(--card2);border:1px dashed var(--amber);border-radius:10px;padding:12px;text-align:center;margin-top:8px;user-select:all}
 /* Untere Leiste */
@@ -234,6 +244,7 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
       </select>
     </div>
   </header>
+  <main id="notices" style="padding-bottom:0" hidden></main>
   <main id="list"></main>
   <button class="fab primary" id="btnNew" aria-label="Neuer Eintrag">+</button>
 </div>
@@ -300,7 +311,7 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
         </button>
         <button type="button" class="ghost" id="rateClear">Zurücksetzen</button>
       </div>
-      <div class="hint">Tippe links bzw. rechts in einen Stern für halbe bzw. ganze Punkte. Der rote Bonus-Stern hebt etwas Besonderes hervor.</div>
+      <div class="hint">Tippe links bzw. rechts in einen Stern für halbe bzw. ganze Sterne. Der rote Bonus-Stern hebt etwas Besonderes hervor.</div>
 
       <div class="tabs" id="tabs">
         <button type="button" class="tab on" id="tab_nose" data-t="nose">Nase</button>
@@ -327,7 +338,7 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
       </div>
 
       <label for="f_notes">Gesamteindruck / eigene Notizen</label>
-      <textarea id="f_notes" placeholder="Würde ich nachkaufen?, Preis …"></textarea>
+      <textarea id="f_notes" placeholder="z. B. Preis, würde ich ihn nachkaufen …"></textarea>
 
       <button type="button" class="danger" id="tDel" style="margin-top:16px;width:100%" hidden>Diese Verkostung löschen</button>
     </div>
@@ -464,19 +475,21 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
       </ul>
       <h3>Was nur auf diesem Handy bleibt</h3>
       <ul>
-        <li>Whiskys, die du nicht teilst, und deine Texte zu Event-Bewertungen</li>
+        <li>Whiskys, die du nicht teilst, mit allen Texten</li>
         <li>Einstellungen, eigene Noten und Backups</li>
       </ul>
       <h3>Wer was sieht</h3>
       <ul>
-        <li>Freunde sehen deinen Namen und deine geteilten Whiskys, Event-Teilnehmer alles zu ihrem Event. Andere sehen nichts.</li>
+        <li>Freunde sehen deinen Namen und deine geteilten Whiskys mit allen Texten. Das gilt auch für Event-Whiskys, wenn „Mit Freunden teilen“ an ist.</li>
+        <li>Event-Teilnehmer sehen alles zu ihrem Event: Namen, Sterne und Noten, aber keine Texte.</li>
+        <li>Kommentare liest jeder, der den Whisky sehen kann, also alle Freunde des Besitzers. Andere sehen nichts.</li>
         <li>Der Betreiber dieser App kann als Verwalter des Servers alle Daten auf dem Server einsehen.</li>
       </ul>
       <h3>Sonstiges</h3>
       <ul>
         <li>Die App lädt nichts von Dritten: keine Werbung, keine Tracker.</li>
         <li>Ausgeliefert wird sie über GitHub Pages. GitHub und Supabase sind US-Firmen; die Daten liegen in der EU. Wie jeder Webserver protokollieren sie technische Daten wie IP-Adressen.</li>
-        <li>„Teilen“ ausschalten löscht die Kopie eines Whiskys samt Kommentaren. „Konto löschen“ entfernt deine Daten vom Server.</li>
+        <li>„Teilen“ ausschalten löscht die Kopie eines Whiskys samt Kommentaren. „Konto löschen“ entfernt deine Daten vom Server; Bewertungen und Whiskys in Events bleiben dort als „Gelöschtes Konto“.</li>
       </ul>
     </div>
     <button id="pClose" class="primary">Schließen</button>
@@ -539,6 +552,7 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
     <img src="icon-192.png" alt="" width="84" height="84">
     <h1 style="margin:0;font-size:22px">Whisky-Logbuch</h1>
     <div class="hint" style="margin:0;line-height:1.5">Diese App ist privat. Gib bitte den Freischaltcode ein, den du bekommen hast. Dafür brauchst du kurz Internet.</div>
+    <div class="card note" id="lockNote" style="margin:0;text-align:left" hidden><b>Du bist noch im Browser</b><div class="sub" style="margin-top:4px;line-height:1.5">Ein Einmal-Code gilt nur für eine Installation. Installiere zuerst die App und gib den Code dann dort ein.</div><button type="button" id="lockInst" style="width:100%;margin-top:10px">Anleitung zum Installieren</button></div>
     <input id="lockIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Freischaltcode" aria-label="Freischaltcode">
     <label style="display:flex;justify-content:center;align-items:center;gap:8px;font-size:14px;color:var(--muted)"><input type="checkbox" id="lockShow" style="width:auto;margin:0"> Code anzeigen</label>
     <button id="lockOk" class="primary">Freischalten</button>
@@ -645,6 +659,9 @@ function fmt(v){ return String(v).replace('.',','); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function today(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function fmtDate(s){ if(!s) return ''; const p=s.split('-'); return p.length===3?`${p[2]}.${p[1]}.${p[0]}`:s; }
+const isNum=v=>/^\d+([.,]\d+)?$/.test(String(v||'').trim());
+const fAge=(v,u)=>v?(isNum(v)?v+(u||' Jahre'):String(v)):'';
+const fAbv=(v,u)=>v?(isNum(v)?fmt(v)+(u||' % vol.'):fmt(v)):'';
 function short(n){ return n.length>9 ? n.slice(0,8)+'.' : n; }
 let tt; function toast(m,ms){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('show'),ms||2600); }
 
@@ -661,8 +678,66 @@ function loadSettings(){
     caskSizes: Array.isArray(s.caskSizes) ? s.caskSizes.filter(x=>typeof x==='string' && x) : []
   };
 }
-function saveSettings(){ try{ localStorage.setItem(SKEY, JSON.stringify(S)); return true; }catch(e){ toast('Speichern fehlgeschlagen!'); return false; } }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(entries)); return true; }catch(e){ toast('Speichern fehlgeschlagen!'); return false; } }
+const J=JSON.stringify;
+/* Schreiben; bei vollem Speicher zuerst den Event-Zwischenspeicher opfern (kommt vom Server wieder) */
+function putLS(k,v){
+  try{ localStorage.setItem(k,v); return true; }catch(e){}
+  try{ localStorage.removeItem('whisky-logbuch-events-v1'); localStorage.setItem(k,v); return true; }catch(e){ return false; }
+}
+function toastFull(){ toast('Speicher voll, nicht gespeichert! Mach unter „Konto“ ein Backup und schaffe Platz auf dem Handy.',7000); }
+function saveSettings(){ if(putLS(SKEY,J(S))) return true; toastFull(); return false; }
+
+/* Mehrere offene Fenster: Vor jedem Schreiben wird geprüft, ob ein anderes Fenster gespeichert hat.
+   lastRaw/baseMap = letzter gemeinsamer Stand, damit beide Änderungen zusammengeführt werden können. */
+let lastRaw=null, baseMap=new Map();
+function setBase(raw,list){ lastRaw=raw; baseMap=new Map(list.map(e=>[e.id,J(e)])); }
+function mergeObj(b,o,t){   // b = gemeinsamer Stand (oder null), o = hier, t = dort
+  const x={};
+  new Set([...Object.keys(t),...Object.keys(o)]).forEach(k=>{
+    const v = b ? (J(o[k])===J(b[k]) ? t[k] : o[k]) : (o[k]!==undefined ? o[k] : t[k]);
+    if(v!==undefined) x[k]=v;
+  });
+  return x;
+}
+function mergeEntry(b,o,t){
+  const x=mergeObj(b,o,t), bt=new Map((b?b.tastings:[]).map(y=>[y.id,y])), tt=new Map(t.tastings.map(y=>[y.id,y])), ot=new Set(o.tastings.map(y=>y.id));
+  const list=[];
+  o.tastings.forEach(y=>{ const z=tt.get(y.id), c=bt.get(y.id);
+    if(!z){ if(!c || J(y)!==J(c)) list.push(y); }          // dort gelöscht, außer hier geändert
+    else list.push(J(y)===J(z)?y:mergeObj(c||null,y,z)); });
+  t.tastings.forEach(z=>{ if(!ot.has(z.id) && !bt.has(z.id)) list.push(z); });
+  x.tastings=list.length?list:o.tastings;
+  if(x.shared) x.syncDirty=true;
+  x.updated=Math.max(o.updated||0,t.updated||0)||undefined;
+  return x;
+}
+function parseEntries(raw){
+  let p; try{ p=JSON.parse(raw); }catch(e){ return null; }
+  if(!Array.isArray(p)) return null;
+  const d=p.filter(x=>x&&typeof x==='object'); d.forEach(e=>{ if(e.id==null) e.id=uid(); normalizeEntry(e); }); return d;
+}
+function pullEntries(){   // Stand aus einem anderen Fenster übernehmen; true, wenn sich etwas geändert hat
+  let raw=null; try{ raw=localStorage.getItem(KEY); }catch(e){ return false; }
+  if(raw===null || raw===lastRaw) return false;
+  const theirs=parseEntries(raw); if(!theirs) return false;
+  const tm=new Map(theirs.map(e=>[e.id,e])), mine=new Set(entries.map(e=>e.id)), out=[];
+  entries.forEach(o=>{
+    const t=tm.get(o.id), b=baseMap.get(o.id), oj=J(o);
+    if(!t){ if(b===undefined || oj!==b) out.push(o); return; }
+    const tj=J(t);
+    out.push(oj===tj || tj===b ? o : oj===b ? t : mergeEntry(b?JSON.parse(b):null,o,t));
+  });
+  theirs.forEach(t=>{ if(!mine.has(t.id) && !baseMap.has(t.id)) out.push(t); });
+  setBase(raw,theirs); entries=out;
+  return true;
+}
+function save(){
+  pullEntries();
+  const raw=J(entries);
+  if(!putLS(KEY,raw)){ toastFull(); return false; }
+  setBase(raw,entries); return true;
+}
+const byId=id=>entries.find(x=>x.id===id);
 try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
 
 /* ---------- Datenmodell: ein Whisky mit mehreren Verkostungen ---------- */
@@ -718,25 +793,40 @@ function normalizeEntry(e){
   e.maturation = Array.isArray(e.maturation)
     ? e.maturation.filter(r=>r && typeof r==='object').map(r=>({type:typeof r.type==='string'?r.type:'',cask:typeof r.cask==='string'?r.cask:'',size:typeof r.size==='string'?r.size:''}))
     : [];
+  if(e.id!=null && typeof e.id!=='string') e.id=String(e.id);
+  ['name','distillery','region','type','abv','year','age'].forEach(k=>{ if(typeof e[k]!=='string') e[k]=typeof e[k]==='number'?String(e[k]):''; });
   e.shared=!!e.shared; e.remoteId=typeof e.remoteId==='string'?e.remoteId:''; e.syncDirty=!!e.syncDirty;
   return ch;
 }
 function load(){
   let raw=null; try{ raw=localStorage.getItem(KEY); }catch(e){}
-  let d=[]; try{ const p=JSON.parse(raw); if(Array.isArray(p)) d=p.filter(x=>x&&typeof x==='object'); }catch(e){}
+  let d=[], p=null; try{ p=JSON.parse(raw); }catch(e){}
+  if(Array.isArray(p)) d=p.filter(x=>x&&typeof x==='object');
+  else if(raw && raw!=='null') keepBroken(raw);
+  d.forEach(e=>{ if(e.id==null) e.id=uid(); });
   const needs=d.some(e=>!Array.isArray(e.tastings));
   if(needs && raw){ try{ if(!localStorage.getItem(KEY+'-backup-vor-verkostungen')) localStorage.setItem(KEY+'-backup-vor-verkostungen',raw); }catch(e){} }
   let ch=false; d.forEach(e=>{ if(normalizeEntry(e)) ch=true; });
-  return {d,ch};
+  return {d,ch,raw:Array.isArray(p)?raw:null};
 }
-function sortedT(e){ return [...e.tastings].sort((a,b)=>(b.date||'').localeCompare(a.date||'')); }
+/* Unlesbare Daten nie überschreiben, sondern beiseitelegen */
+const BROKEN=KEY+'-defekt';
+function keepBroken(raw){
+  try{ const k=localStorage.getItem(BROKEN)===null?BROKEN:BROKEN+'-'+Date.now();
+    try{ localStorage.setItem(k,raw); localStorage.removeItem(KEY); }catch(e){ localStorage.removeItem(KEY); localStorage.setItem(k,raw); } }catch(e){}
+}
+const brokenKeys=()=>{ try{ return Object.keys(localStorage).filter(k=>k.startsWith(BROKEN)); }catch(e){ return []; } };
+/* Neueste zuerst; am selben Tag zählt, was später angelegt wurde (steckt in der ID) */
+const tAt=t=>{ const m=/^([a-z0-9]{8})[a-z0-9]{1,5}$/.exec(t.id||''), n=m?parseInt(m[1],36):0; return n>1.5e12&&n<4.2e12?n:0; };
+const cmpT=(a,b)=>(b.date||'').localeCompare(a.date||'')||tAt(b)-tAt(a);
+function sortedT(e){ return [...e.tastings].sort(cmpT); }
 function latestT(e){ return sortedT(e)[0]; }
 
 let S = loadSettings();
 (function(){ const b=new Set(Object.values(BASE).flat().map(x=>x[0])); const n=S.custom.length;
   S.custom=S.custom.filter(c=>!b.has(c.name)); if(S.custom.length!==n) saveSettings(); })();
 const L0 = load();
-let entries = L0.d;
+let entries = L0.d; setBase(L0.raw,entries);
 let cur = null, curT = null, detailId = null, detailT = null, curTab = 'nose';
 let openG = {nose:new Set(),taste:new Set(),finish:new Set()};
 let addOpen = null;
@@ -889,7 +979,7 @@ function submitAdd(t){
   if(ex){
     use=ex.name;
     if(ex.hidden){ S.hidden=S.hidden.filter(x=>x!==ex.name); saveSettings(); }
-    toast(`„${ex.name}" gibt es schon (${ex.group}) – ausgewählt`);
+    toast(`„${ex.name}“ gibt es schon (${ex.group}) – ausgewählt`);
   } else {
     S.custom.push({name,emoji,group:g}); saveSettings();
   }
@@ -942,8 +1032,9 @@ $('f_region').addEventListener('change',()=>{
   $('newRegionRow').hidden=!isNew;
   if(isNew) $('f_newRegion').focus();
 });
+const knownRegion=v=>[...KNOWN_REGIONS,...S.regions].find(x=>x.toLowerCase()===v.toLowerCase())||v;   // „islay“ -> „Islay“
 function addRegion(){
-  const v=$('f_newRegion').value.trim().replace(/\s+/g,' ');
+  const v=knownRegion($('f_newRegion').value.trim().replace(/\s+/g,' '));
   if(!v){ toast('Bitte eine Region eingeben'); return; }
   if(!KNOWN_REGIONS.has(v) && !S.regions.includes(v)){ S.regions.push(v); saveSettings(); }
   $('f_newRegion').value=''; $('newRegionRow').hidden=true;
@@ -965,7 +1056,21 @@ function noteRowsHTML(t){
   });
   return h?`<div class="nrows">${h}</div>`:'';
 }
+function renderNotices(){
+  const box=$('notices'), ds=loadDrafts().filter(d=>d.sid!==formSid), br=brokenKeys();
+  box.innerHTML=(br.length?`<div class="card note"><b>Gespeicherte Daten waren beschädigt</b><div class="sub" style="margin-top:4px;line-height:1.5">Deine Whiskys konnten nicht gelesen werden. Die Rohdaten sind noch da. Kopiere sie und spiele unter „Konto“ dein letztes Backup ein.</div><div class="row" style="margin-top:10px"><button type="button" class="primary" style="flex:1" data-nb="copy">Rohdaten kopieren</button><button type="button" class="danger" style="flex:1" data-nb="drop">Löschen</button></div></div>`:'')
+    +ds.map(d=>`<div class="card note"><b>Nicht gespeicherter Entwurf</b><div class="sub" style="margin-top:4px">${esc((d.f&&d.f.name)||'Neuer Whisky')} · ${esc(relTime(d.at))} Uhr</div><div class="row" style="margin-top:10px"><button type="button" class="primary" style="flex:1.4" data-dres="${esc(d.sid)}">Weiter bearbeiten</button><button type="button" class="danger" style="flex:1" data-ddel="${esc(d.sid)}">Verwerfen</button></div></div>`).join('');
+  box.hidden=!box.innerHTML;
+}
+$('notices').addEventListener('click',async ev=>{
+  const b=ev.target.closest('button'); if(!b) return;
+  if(b.dataset.dres){ const d=loadDrafts().find(x=>x.sid===b.dataset.dres); if(d) openForm(null,null,{draft:d}); return; }
+  if(b.dataset.ddel){ if(confirm('Entwurf verwerfen?\nWas du eingegeben hast, geht verloren.')){ dropDraft(b.dataset.ddel); renderNotices(); } return; }
+  if(b.dataset.nb==='copy'){ toast(await copyText(brokenKeys().map(k=>localStorage.getItem(k)).join('\n'))?'Rohdaten kopiert. Füge sie in eine Notiz oder E-Mail ein.':'Kopieren nicht möglich',5000); return; }
+  if(b.dataset.nb==='drop'){ if(confirm('Beschädigte Rohdaten endgültig löschen?')){ brokenKeys().forEach(k=>localStorage.removeItem(k)); renderNotices(); } }
+});
 function renderList(){
+  renderNotices();
   const q=$('q').value.trim().toLowerCase(), sort=$('sort').value;
   let arr=entries.filter(e=>{
     if(!q) return true;
@@ -990,7 +1095,7 @@ function renderList(){
   }
   Lb.innerHTML=arr.map(e=>{
     const t=latestT(e), n=e.tastings.length;
-    const meta=[e.distillery,e.region,e.year?('Jg. '+e.year):'',e.age?(e.age+' J.'):''].filter(Boolean).join(' · ');
+    const meta=[e.distillery,e.region,e.year?('Jg. '+e.year):'',fAge(e.age,' J.')].filter(Boolean).join(' · ');
     const occ=(t.occasion||'').split('\n')[0].trim();
     const foot=[fmtDate(t.date), n>1?`${n} Verkostungen`:'', occ].filter(Boolean).join(' · ');
     return `<div class="card" data-id="${esc(e.id)}">
@@ -1019,8 +1124,8 @@ function renderDetail(id,tid){
   const list=sortedT(e), t=(tid && list.find(x=>x.id===tid)) || list[0];
   detailT=t.id;
   const map=noteMap();
-  const meta=[['Destillerie',e.distillery],['Region / Land',e.region],['Art',e.type],['Jahrgang',e.year],['Alter',e.age?e.age+' Jahre':''],
-    ['Alkohol',e.abv?fmt(e.abv)+' % vol.':'']].filter(m=>m[1]);
+  const meta=[['Destillerie',e.distillery],['Region / Land',e.region],['Art',e.type],['Jahrgang',e.year],['Alter',fAge(e.age)],
+    ['Alkohol',fAbv(e.abv)]].filter(m=>m[1]);
   const sec=(h,v)=>v?`<div class="dl"><b>${h}</b><p>${esc(v)}</p></div>`:'';
   const matLines=(e.maturation||[]).map(r=>{
     const parts=[r.cask,r.size].filter(Boolean).join(' · ');
@@ -1051,13 +1156,13 @@ $('dBack').onclick=()=>{ show('vList'); };
 $('dEdit').onclick=()=>openForm(detailId,detailT);
 $('dNewT').onclick=()=>{
   const e=entries.find(x=>x.id===detailId); if(!e) return;
-  askCopy(latestT(e),mode=>{ openForm(detailId); addTasting(mode); });
+  askCopy(latestT(e),mode=>{ openForm(detailId); addTasting(mode); formClean=formSig(); });
 };
 $('dDel').onclick=()=>{
   const e=entries.find(x=>x.id===detailId); if(!e) return;
   const n=e.tastings.length;
   if(confirm(n>1?`„${e.name}“ mit allen ${n} Verkostungen wirklich löschen?`:`„${e.name}“ wirklich löschen?`)){
-    if(e.shared && hasAcct()){ A.pendingDel=[...(A.pendingDel||[]),e.id]; saveAuth(); }
+    if(e.shared && A.uid) queueDel(e.id);
     entries=entries.filter(x=>x.id!==detailId); save(); renderList(); show('vList'); toast('Gelöscht'); syncPending();
   }
 };
@@ -1090,7 +1195,7 @@ function loadTasting(){
   $('f_nose').value=curT.nose||''; $('f_taste').value=curT.taste||''; $('f_finish').value=curT.finish||'';
   $('f_notes').value=curT.notes||'';
   const evx=curT.ev&&!curT.ev.gone ? (EV.events.find(x=>x.id===curT.ev.e)||{title:''}) : null;
-  $('fEvBox').innerHTML=evx?`<div class="card note" style="margin:14px 0 0"><b>Event${evx.title?' „'+esc(evx.title)+'“':''}</b><div class="sub" style="margin-top:4px;line-height:1.45">Deine Sterne, der Bonus-Stern und die angekreuzten Noten sehen die anderen Teilnehmer. Deine Texte bleiben privat.</div></div>`:'';
+  $('fEvBox').innerHTML=evx?`<div class="card note" style="margin:14px 0 0"><b>Event${evx.title?' „'+esc(evx.title)+'“':''}</b><div class="sub" style="margin-top:4px;line-height:1.45">Die anderen Teilnehmer sehen hier deine Sterne, den Bonus-Stern und die angekreuzten Noten, aber keine Texte.<br><b>Ist „Mit Freunden teilen“ an, können deine Freunde auch deine Texte lesen.</b></div></div>`:'';
   openG={nose:new Set(),taste:new Set(),finish:new Set()}; addOpen=null;
   buildStarPicker(); paintPicker(); renderAllNotes(); renderFinLen(); setTab('nose');
 }
@@ -1214,75 +1319,112 @@ $('fShare').addEventListener('click',ev=>{
   cur.shared=!cur.shared; renderFormShare();
 });
 let formEv=null;   // {wid,newT,data}: Formular wurde aus einem Event geöffnet
+
+/* Entwurf: Was im Formular steht, wird laufend gesichert, bis gespeichert oder verworfen wird */
+const DKEY='whisky-logbuch-draft-v1';
+let formSid=null, formClean='', formBase=null, draftTimer=null;
+function loadDrafts(){ try{ const d=JSON.parse(localStorage.getItem(DKEY)); return Array.isArray(d)?d.filter(x=>x&&x.sid&&x.cur&&typeof x.cur==='object'):[]; }catch(e){ return []; } }
+function storeDrafts(l){ try{ if(l.length) localStorage.setItem(DKEY,J(l.slice(0,3))); else localStorage.removeItem(DKEY); }catch(e){} }
+function dropDraft(sid){ const l=loadDrafts(), n=l.filter(d=>d.sid!==sid); if(n.length!==l.length) storeDrafts(n); }
+const openInputs=()=>[...document.querySelectorAll('#vForm .an,#vForm .mat_in')].map(i=>i.value.trim()).join('|');   // noch nicht mit „OK“ bestätigt
+function formVals(){ const f={}; for(const [k,el] of Object.entries(FIELDS)) f[k]=$(el).value.trim(); return f; }
+function formSig(){ collectTasting(); return J([cur,formVals(),$('f_region').value,$('f_newRegion').value.trim(),openInputs()]); }
+const formDirty=()=>!!formSid && isActive('vForm') && formSig()!==formClean;
+function saveDraft(){
+  clearTimeout(draftTimer);
+  if(!formSid || !isActive('vForm')) return;
+  if(!formDirty()){ dropDraft(formSid); return; }
+  storeDrafts([{sid:formSid,at:new Date().toISOString(),cur,f:formVals(),region:$('f_region').value,newRegion:$('f_newRegion').value.trim(),
+    tid:curT.id,wid:formEv?formEv.wid:null,base:formBase,was:formWasShared},...loadDrafts().filter(d=>d.sid!==formSid)]);
+}
+['input','change','click'].forEach(t=>$('vForm').addEventListener(t,()=>{ clearTimeout(draftTimer); draftTimer=setTimeout(saveDraft,400); }));
+window.addEventListener('pagehide',saveDraft);
+
 function openForm(id,tid,ctx){
-  formEv=ctx||null;
+  const dr=ctx&&ctx.draft;
+  formEv=dr?(dr.wid?{wid:dr.wid}:null):(ctx||null);
   const e = id ? entries.find(x=>x.id===id) : null;
-  cur = e ? JSON.parse(JSON.stringify(e)) : {id:null,maturation:[],tastings:[newTasting(today())]};
+  cur = dr ? JSON.parse(J(dr.cur)) : e ? JSON.parse(J(e)) : {id:null,maturation:[],tastings:[newTasting(today())]};
+  if(dr){
+    normalizeEntry(cur); for(const k in dr.f||{}) cur[k]=dr.f[k];
+    if(cur.id && !byId(cur.id)){ cur.id=null; cur.remoteId=''; }   // inzwischen gelöscht: als neuen Eintrag speichern
+  }
   if(!e && ctx && ctx.data){
     const d=ctx.data;
     ['name','distillery','region','type','abv','year','age'].forEach(k=>{ cur[k]=d[k]||''; });
     cur.maturation=(d.maturation||[]).map(r=>({type:r.type||'',cask:r.cask||'',size:r.size||''}));
   }
   if(ctx && ctx.newT){ if(e) cur.tastings.push(ctx.newT); else cur.tastings=[ctx.newT]; }
-  curT = (ctx && ctx.newT) || (tid && cur.tastings.find(x=>x.id===tid)) || sortedT(cur)[0];
+  curT = (ctx && ctx.newT) || cur.tastings.find(x=>x.id===(dr?dr.tid:tid)) || sortedT(cur)[0];
   if(!Array.isArray(cur.maturation)) cur.maturation=[];
   matPending=null; renderMat();
-  cur.shared=!!cur.shared; formWasShared=!!(e&&e.shared);
-  if(!e && hasAcct()) cur.shared=true;
+  cur.shared=!!cur.shared; formWasShared=dr?!!(dr.was&&cur.id):!!(e&&e.shared);
+  if(!e && !dr && hasAcct()) cur.shared=true;
   renderFormShare();
   for(const [k,el] of Object.entries(FIELDS)) $(el).value = cur[k]==null?'':cur[k];
-  buildRegionSelect(cur.region||''); $('newRegionRow').hidden=true; $('f_newRegion').value='';
-  $('fTitle').textContent = formEv?'Bewertung im Event':(e?'Eintrag bearbeiten':'Neuer Eintrag');
+  buildRegionSelect(dr?(dr.region==='__new__'?'':dr.region||''):cur.region||''); $('newRegionRow').hidden=true; $('f_newRegion').value='';
+  if(dr && dr.region==='__new__'){ $('f_region').value='__new__'; $('newRegionRow').hidden=false; $('f_newRegion').value=dr.newRegion||''; }
+  $('fTitle').textContent = formEv?'Bewertung im Event':(cur.id?'Eintrag bearbeiten':'Neuer Eintrag');
   loadTasting(); renderTChips();
   show('vForm');
-  if(!e) setTimeout(()=>$('f_name').focus(),50);
+  formSid=dr?dr.sid:uid(); formBase=dr?dr.base||null:(e?J(e):null); formClean=dr?'':formSig();
+  if(!e && !dr) setTimeout(()=>$('f_name').focus(),50);
 }
 $('btnNew').onclick=()=>openForm(null);
+function closeForm(){ clearTimeout(draftTimer); dropDraft(formSid); formSid=null; }
 $('fBack').onclick=()=>{
+  if(formDirty() && !confirm('Änderungen verwerfen?\nWas du eingegeben hast, geht verloren.')) return;
+  closeForm();
   if(formEv){ const w=formEv.wid; formEv=null; openEW(w); return; }
-  if(cur&&cur.id) show('vDetail'); else { show('vList'); renderList(); }
+  if(cur&&cur.id&&byId(cur.id)){ if(detailId===cur.id) show('vDetail'); else openDetail(cur.id); }
+  else { show('vList'); renderList(); }
 };
 $('rateClear').onclick=()=>{ curT.rating=0; curT.bonus=false; paintPicker(); };
 $('bonusBtn').onclick=()=>{ curT.bonus=!curT.bonus; paintPicker(); };
-$('fSave').onclick=async()=>{
+$('fSave').onclick=()=>{
+  // getippt, aber nicht mit „OK“ bestätigt: übernehmen statt still verlieren
+  const mi=$('matRows').querySelector('.mat_in'); if(matPending && mi && mi.value.trim()) submitMatAdd();
+  if(addOpen){ const t=TABS.find(x=>x.k===addOpen.tab), i=t&&$('notes_'+t.k).querySelector('.an'); if(i && i.value.trim()) submitAdd(t); }
   collectTasting();
   const name=$('f_name').value.trim();
   if(!name){ toast('Bitte einen Namen eingeben'); $('f_name').focus(); return; }
-  const o={...cur};
-  for(const [k,el] of Object.entries(FIELDS)) o[k]=$(el).value.trim();
+  let o={...cur,...formVals()};
   o.abv=o.abv.replace(',','.');
   let reg=$('f_region').value;
   if(reg==='__new__'){
-    reg=$('f_newRegion').value.trim().replace(/\s+/g,' ');
+    reg=knownRegion($('f_newRegion').value.trim().replace(/\s+/g,' '));
+    if(!reg) reg=cur.region||'';
     if(reg && !KNOWN_REGIONS.has(reg) && !S.regions.includes(reg)){ S.regions.push(reg); saveSettings(); }
   }
   o.region=reg;
   o.maturation=cur.maturation.filter(r=>r.type||r.cask||r.size).map(r=>({type:r.type||'',cask:r.cask||'',size:r.size||''}));
   o.tastings=sortedT(cur);
   o.shared=!!cur.shared;
-  if(o.shared) o.syncDirty=true;
-  if(o.id && formWasShared && !o.shared){
-    try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(o.id),undefined,'return=minimal'); o.remoteId=''; o.syncDirty=false; }
-    catch(er){ toast(errMsg(er)); return; }
-  }
+  const endShare=!!(o.id && formWasShared && !o.shared);
+  if(!o.shared){ o.remoteId=''; o.syncDirty=false; }
   o.tastings.forEach(t=>{ if(t.ev && !t.ev.gone) t.ev.dirty=true; });
-  if(o.id){ entries=entries.map(x=>x.id===o.id?{...o,updated:Date.now()}:x); }
-  else { o.id=uid(); o.created=Date.now(); entries.push(o); }
-  if(!save()) return;
-  renderList();
-  if(formEv){
+  pullEntries(); const before=entries;
+  if(o.id){
+    const now=byId(o.id);   // inzwischen anderswo geändert (anderes Fenster, Hochladen)? Dann zusammenführen
+    if(now && formBase && J(now)!==formBase) o=mergeEntry(JSON.parse(formBase),o,now);
+    o.updated=Date.now(); if(o.shared) o.syncDirty=true;
+    entries=now?entries.map(x=>x.id===o.id?o:x):[...entries,o];
+  } else {
+    o.id=uid(); o.created=o.updated=Date.now(); if(o.shared) o.syncDirty=true;
+    entries=[...entries,o];
+  }
+  if(!save()){ entries=before; return; }   // Formular bleibt offen, nichts geht verloren
+  if(endShare) queueDel(o.id);
+  closeForm(); renderList();
+  document.body.classList.add('tapwait'); setTimeout(()=>document.body.classList.remove('tapwait'),450);   // Doppeltipp trifft nichts Neues
+  if(formEv){   // sofort weiter, hochgeladen wird im Hintergrund
     const w=formEv.wid; formEv=null;
-    $('fSave').disabled=true;
-    try{ await pushEventRatings(); await refreshEvents(); }catch(er){}
-    $('fSave').disabled=false;
-    const l=linkedT(w);
-    toast(l && l.t.ev.dirty ? 'Gespeichert – wird hochgeladen, sobald du online bist' : 'Bewertung gespeichert');
-    openEW(w); if(o.shared) syncPending();
+    showEW(w); toast('Bewertung gespeichert');
+    flushEvents(); syncPending();
     return;
   }
   toast('Gespeichert'); openDetail(o.id,curT.id);
-  if(o.shared) syncPending().then(()=>{ if(detailId===o.id) renderSocial(); });
-  else syncPending();
+  syncPending().then(()=>updSocial(o.id));
 };
 
 /* ---------- Verwaltung: Noten & Regionen ---------- */
@@ -1328,8 +1470,10 @@ $('manage').addEventListener('click',ev=>{
     const cnt=entries.filter(e=>e.tastings.some(ts=>TABS.some(t=>(ts[t.notes]||[]).includes(name)))).length;
     if(!confirm(`Eigene Note „${name}“ löschen?`+(cnt?`\nSie wird aus ${cnt} gespeicherten ${cnt===1?'Eintrag':'Einträgen'} entfernt.`:''))) return;
     S.custom=S.custom.filter(c=>c.name!==name);
-    entries.forEach(e=>e.tastings.forEach(ts=>TABS.forEach(t=>{ ts[t.notes]=(ts[t.notes]||[]).filter(n=>n!==name); })));
-    saveSettings(); save(); renderManage(); renderList(); toast('Gelöscht');
+    entries.forEach(e=>{ let hit=false;
+      e.tastings.forEach(ts=>TABS.forEach(t=>{ if((ts[t.notes]||[]).includes(name)){ ts[t.notes]=ts[t.notes].filter(n=>n!==name); hit=true; } }));
+      if(hit){ e.updated=Date.now(); if(e.shared) e.syncDirty=true; } });
+    saveSettings(); save(); syncPending(); renderManage(); renderList(); toast('Gelöscht');
   }
   else if(d.delreg!==undefined){ S.regions=S.regions.filter(r=>r!==d.delreg); saveSettings(); renderManage(); }
   else if(d.delopt!==undefined){
@@ -1347,9 +1491,10 @@ $('mBack').onclick=()=>openAccount();
 
 /* ---------- Backup ---------- */
 function backupJSON(){ return JSON.stringify({app:'whisky-logbuch',version:5,exported:new Date().toISOString(),entries,settings:S},null,2); }
+const nEntries=n=>n+(n===1?' Eintrag':' Einträge');
 function openBackup(){
   const kb=Math.max(1,Math.round(backupJSON().length/1024));
-  $('bInfo').textContent=entries.length+' Einträge · ca. '+kb+' KB. Die Einträge liegen nur auf diesem Handy. Speichere ein Backup an einem sicheren Ort (z. B. Drive oder E-Mail an dich).';
+  $('bInfo').textContent=nEntries(entries.length)+' · ca. '+kb+' KB. Speichere ein Backup an einem sicheren Ort (z. B. Drive oder E-Mail an dich). Dein Konto und der Wiederherstellungscode sind nicht enthalten.';
   $('bText').hidden=true; $('bText').value=''; $('bPaste').value='';
   $('sheetB').hidden=false;
 }
@@ -1388,11 +1533,11 @@ async function copyBackupText(){
   const text=backupJSON();
   try{
     await navigator.clipboard.writeText(text);
-    toast('Backup-Text kopiert ('+entries.length+' Einträge). Füge ihn jetzt in eine Notiz oder E-Mail ein.',6000); return;
+    toast('Backup-Text kopiert ('+nEntries(entries.length)+'). Füge ihn jetzt in eine Notiz oder E-Mail ein.',6000); return;
   }catch(e){}
   showBackupText(true);
   let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
-  toast(ok?'Backup-Text kopiert ('+entries.length+' Einträge). Füge ihn jetzt in eine Notiz oder E-Mail ein.':'Kopieren nicht erlaubt. Der Text ist unten markiert: lange drücken und „Kopieren“ wählen.',ok?6000:8000);
+  toast(ok?'Backup-Text kopiert ('+nEntries(entries.length)+'). Füge ihn jetzt in eine Notiz oder E-Mail ein.':'Kopieren nicht erlaubt. Der Text ist unten markiert: lange drücken und „Kopieren“ wählen.',ok?6000:8000);
 }
 $('bFile').onclick=saveBackupFile;
 $('bCopy').onclick=copyBackupText;
@@ -1401,40 +1546,68 @@ $('bImpFile').onclick=()=>$('importFile').click();
 $('bImpText').onclick=()=>{
   const t=$('bPaste').value.trim();
   if(!t){ toast('Bitte zuerst den Backup-Text einfügen'); return; }
-  try{ const n=importBackup(t); closeB(); toast(n?n+' Einträge wiederhergestellt':'Nichts Neues: alle Einträge sind schon vorhanden',4000); }
-  catch(e){ toast('Das ist kein gültiges Backup',4000); }
+  runImport(t);
 };
+function runImport(text){
+  try{
+    const {neu,erg}=importBackup(text); closeB();
+    toast(neu&&erg?`${nEntries(neu)} neu, ${erg} ergänzt`:neu?nEntries(neu)+' wiederhergestellt':erg?`Fehlende Verkostungen ergänzt (${erg} ${erg===1?'Whisky':'Whiskys'})`:'Nichts Neues: alle Einträge sind schon vorhanden',4500);
+  }catch(e){ if(e&&e.full) toastFull(); else toast(e&&e.cut?'Das Backup ist unvollständig oder beschädigt':'Das ist kein Whisky-Logbuch-Backup',5000); }
+}
+/* Verkostungen aus o ergänzen, die in e fehlen. newer: bei Unterschieden gilt o, sonst bleibt e */
+function joinEntry(e,o,newer){
+  const x={...e}, have=new Map(e.tastings.map(t=>[t.id,t])), ew=new Set(e.tastings.filter(t=>t.ev&&!t.ev.gone).map(t=>t.ev.w));
+  if(newer) ['name','distillery','region','type','abv','year','age','maturation'].forEach(k=>{ if(o[k]!==undefined) x[k]=o[k]; });
+  const blank=t=>!t.date&&!t.rating&&!t.bonus&&!t.notes&&!t.occasion&&TABS.every(k=>!t[k.notes].length&&!t[k.txt]);
+  x.tastings=e.tastings.map(t=>{ const n=o.tastings.find(y=>y.id===t.id); return n&&newer?{...t,...n,...(t.ev&&!t.ev.gone?{ev:t.ev}:{})}:n&&n.ev&&(!t.ev||t.ev.gone==='konto')?{...t,ev:n.ev}:t; });
+  let add=0;
+  o.tastings.forEach(t=>{ if(have.has(t.id)||blank(t)) return; const n={...t}; if(n.ev&&ew.has(n.ev.w)) delete n.ev; x.tastings.push(n); add++; });
+  return {x,add};
+}
 function importBackup(text){
-  const d=JSON.parse(String(text).replace(/^\uFEFF/,'')); const arr=Array.isArray(d)?d:d.entries;
+  let t=String(text).replace(/^\uFEFF/,''); const a=t.search(/[\[{]/); if(a<0) throw 0;
+  t=t.slice(a,Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'))+1);
+  let d; try{ d=JSON.parse(t); }catch(e){ throw {cut:true}; }
+  const arr=Array.isArray(d)?d:d.entries;
   if(!Array.isArray(arr)) throw 0;
+  if(arr.length && !arr.some(e=>e && typeof e==='object' && (Array.isArray(e.tastings)||'distillery' in e||LEGACY_T_KEYS.some(k=>k in e)))) throw 0;   // fremde Liste
+  pullEntries(); const S0=J(S), E0=entries;
   if(d && d.settings){
     (Array.isArray(d.settings.custom)?d.settings.custom:[]).forEach(c=>{
       if(c && typeof c.name==='string' && c.name && !noteMap().has(c.name)) S.custom.push({name:c.name,emoji:typeof c.emoji==='string'?c.emoji:'',group:GROUPS.includes(c.group)?c.group:'Sonstiges'});
     });
     (Array.isArray(d.settings.regions)?d.settings.regions:[]).forEach(x=>{ if(typeof x==='string' && x && !S.regions.includes(x) && !KNOWN_REGIONS.has(x)) S.regions.push(x); });
+    if(!S.hidden.length && Array.isArray(d.settings.hidden)) S.hidden=d.settings.hidden.filter(x=>typeof x==='string');
     Object.keys(MAT_FIELDS).forEach(f=>{
       const k=MAT_FIELDS[f].key;
       (Array.isArray(d.settings[k])?d.settings[k]:[]).forEach(x=>{ if(typeof x==='string' && x && !S[k].includes(x)) S[k].push(x); });
     });
-    saveSettings();
   }
-  const have=new Set(entries.map(e=>e.id)); let n=0;
+  let neu=0, erg=0; const out=[...entries], pos=new Map(out.map((e,i)=>[e.id,i]));
   arr.forEach(e=>{
-    if(!e || typeof e!=='object' || !e.name) return;
-    if(!e.id) e.id=uid();
-    if(have.has(e.id)) return;
+    if(!e || typeof e!=='object' || !(typeof e.name==='string'||typeof e.name==='number') || e.name==='') return;
+    e.id=e.id==null||e.id===''?uid():String(e.id);
+    normalizeEntry(e);
+    if(pos.has(e.id)){   // schon da: nur fehlende Verkostungen ergänzen, der Stand auf dem Handy bleibt
+      const i=pos.get(e.id), {x,add}=joinEntry(out[i],e,false);
+      if(add){ if(x.shared) x.syncDirty=true; out[i]=x; erg++; }
+      return;
+    }
     e.remoteId=''; e.syncDirty=!!e.shared;
-    normalizeEntry(e); entries.push(e); have.add(e.id); n++;
+    pos.set(e.id,out.length); out.push(e); neu++;
   });
-  ensureNotesKnown(); ensureMatKnown(); save(); renderList(); syncPending();
-  return n;
+  entries=out;
+  ensureNotesKnown(); ensureMatKnown();
+  if(!saveSettings() || !save()){ entries=E0; S=JSON.parse(S0); saveSettings(); throw {full:true}; }
+  if(A.uid && (neu||erg)){ A.pull=true; saveAuth(); }   // erst mit dem Server abgleichen, damit ein altes Backup nichts Neueres überschreibt
+  renderList(); syncPending();
+  return {neu,erg};
 }
 $('importFile').addEventListener('change',ev=>{
   const f=ev.target.files[0]; if(!f) return;
   const r=new FileReader();
   r.onload=()=>{
-    try{ const n=importBackup(r.result); closeB(); toast(n?n+' Einträge importiert':'Nichts Neues: alle Einträge sind schon vorhanden',4000); }
-    catch(e){ toast('Datei konnte nicht gelesen werden',4000); }
+    runImport(r.result);
     ev.target.value='';
   };
   r.onerror=()=>{ toast('Datei konnte nicht gelesen werden',4000); ev.target.value=''; };
@@ -1564,8 +1737,10 @@ const AKEY='whisky-logbuch-auth-v1';
 
 function loadAuth(){ try{ const a=JSON.parse(localStorage.getItem(AKEY)); if(a && typeof a==='object') return a; }catch(e){} return {}; }
 let A=loadAuth();   // {access,refresh,exp,uid,name,code,recoverySet,pendingDel[]}
-function saveAuth(){ try{ localStorage.setItem(AKEY,JSON.stringify(A)); }catch(e){} }
-const hasAcct=()=>!!(A.uid && A.name && A.refresh);
+function saveAuth(){ return putLS(AKEY,J(A)); }
+const hasAcct=()=>!!(A.uid && A.name && A.refresh && !A.moved);   // moved: Konto läuft inzwischen auf einem anderen Gerät
+function needSpace(){ const k='whisky-logbuch-test'; const ok=putLS(k,'x'.repeat(3000)); try{ localStorage.removeItem(k); }catch(e){} if(!ok) throw new Error('Speicher voll'); }
+function queueDel(id){ A.pendingDel=[...new Set([...(A.pendingDel||[]),id])]; saveAuth(); }   // Freigabe auf dem Server löschen, sobald es geht
 
 /* ---------- Netzwerk ---------- */
 async function http(url,opt){
@@ -1582,7 +1757,9 @@ async function http(url,opt){
   return body;
 }
 const authHeaders=tok=>{ const h={'apikey':SB_KEY,'Content-Type':'application/json'}; if(tok) h['Authorization']='Bearer '+tok; return h; };
+const okSess=r=>{ if(!r || !r.access_token || !r.refresh_token) throw new Error('Antwort des Servers unvollständig'); return r; };
 function setSession(r){
+  okSess(r);
   A.access=r.access_token; A.refresh=r.refresh_token;
   A.exp=r.expires_at || (Math.floor(Date.now()/1000)+(r.expires_in||3600));
   if(r.user && r.user.id) A.uid=r.user.id;
@@ -1593,12 +1770,17 @@ async function anonSignup(){
   setSession(r);
 }
 let tokenP=null;
+function newerSession(){   // ein anderes Fenster hat die Anmeldung schon erneuert
+  const x=loadAuth(); if(x.uid!==A.uid || !x.refresh || x.refresh===A.refresh || (x.exp||0)<=Date.now()/1000+60) return false;
+  A.access=x.access; A.refresh=x.refresh; A.exp=x.exp; return true;
+}
 async function token(){
   if(!A.refresh) throw new Error('Kein Konto');
   if(A.access && (A.exp||0)>Date.now()/1000+60) return A.access;
+  if(newerSession()) return A.access;
   if(!tokenP) tokenP=http(SB_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:authHeaders(),body:JSON.stringify({refresh_token:A.refresh})})
     .then(r=>{ setSession(r); return A.access; })
-    .catch(e=>{ if(e.status>=400 && e.status<500) e.authLost=true; throw e; })
+    .catch(e=>{ if([400,401,403].includes(e.status)){ if(newerSession()) return A.access; e.authLost=true; } throw e; })
     .finally(()=>{ tokenP=null; });
   return tokenP;
 }
@@ -1609,21 +1791,31 @@ async function api(method,path,body,prefer){
 const rpc=(fn,args)=>api('POST','rpc/'+fn,args||{});
 function errMsg(e){
   if(e.offline) return 'Keine Verbindung zum Server';
-  const m=String(e.message||'');
+  const m=String(e.message||''), sql=v=>`Der Server ist noch nicht auf dem neuesten Stand. Bitte sag dem Betreiber Bescheid (SQL-Nachtrag ${v} fehlt).`;
+  if(e.status===429 || /rate limit/i.test(m)) return 'Gerade sind zu viele Anfragen unterwegs. Bitte versuch es in ein paar Minuten nochmal.';
+  if(e.authLost) return 'Dein Konto auf diesem Gerät ist nicht mehr gültig';
   if(/Einladung ungueltig/.test(m)) return 'Einladung ungültig oder abgelaufen';
   if(/selbst einladen/.test(m)) return 'Du kannst dich nicht selbst einladen';
   if(/Code ungueltig/.test(m)) return 'Code ungültig';
   if(/schon ein Profil/.test(m)) return 'Dieses Gerät hat schon ein Konto';
-  if(/event/i.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Events eingerichtet (SQL-Nachtrag für v18 fehlt)';
-  if(/my_invites|revoke_invite|delete_my_account/.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Version 19.4 eingerichtet (SQL-Nachtrag fehlt)';
-  if(/unlock_code|unlock_friend/.test(m) && /schema cache|does not exist|Could not find/.test(m)) return 'Der Server ist noch nicht für Einmal-Codes eingerichtet (SQL-Nachtrag für 19.7 fehlt)';
+  if(/Profil fehlt/.test(m)) return 'Dein Konto wird auf einem anderen Gerät benutzt';
+  if(/schema cache|does not exist|Could not find/.test(m)){
+    if(/unlock_code|unlock_friend/.test(m)) return sql('19.7');
+    if(/my_invites|revoke_invite|delete_my_account/.test(m)) return sql('19.4');
+    if(/event/i.test(m)) return sql('für Events, v18');
+    return sql('');
+  }
   if(/Zu viele offene Freischaltcodes/.test(m)) return 'Du hast schon 50 offene Codes. Ziehe zuerst alte zurück.';
   if(/Zu viele offene Einladungen/.test(m)) return 'Du hast schon 20 offene Einladungen. Ziehe unter „Freunde“ alte zurück.';
   if(/Zu viele Teilnehmer/.test(m)) return 'Maximal 40 Teilnehmer pro Event';
   if(/Zu viele Whiskys/.test(m)) return 'Maximal 60 Whiskys pro Event';
-  if(/Could not find the function|schema cache|does not exist/.test(m)) return 'Der Server ist noch nicht vollständig eingerichtet (SQL-Nachtrag fehlt)';
-  if(e.authLost) return 'Dein Konto auf diesem Gerät ist nicht mehr gültig';
-  return m||'Unbekannter Fehler';
+  if(/Zu viele Kommentare/.test(m)) return 'Zu diesem Whisky gibt es schon 1000 Kommentare';
+  if(/Zu viele geteilte Whiskys/.test(m)) return 'Du teilst schon 3000 Whiskys, mehr geht nicht';
+  if(/Zu viele Events/.test(m)) return 'Du hast schon 300 Events. Lösche zuerst alte.';
+  if(/row-level security|violates foreign key|permission denied/i.test(m)) return 'Das geht nicht mehr. Vielleicht wurde inzwischen etwas geändert oder gelöscht. Bitte aktualisieren.';
+  if(/violates check/i.test(m)) return 'Eine Angabe ist zu lang oder ungültig';
+  if(/^(Speicher voll|Antwort des Servers|Kein Konto|Nur der Betreiber)/.test(m)) return m;
+  return 'Der Server meldet einen Fehler. Bitte später nochmal versuchen.'+(m?` (${m.slice(0,80)})`:'');
 }
 
 /* ---------- Konto ---------- */
@@ -1637,19 +1829,84 @@ async function ensureRecovery(){
   try{ await rpc('set_recovery_code',{p_code:A.code}); A.recoverySet=true; saveAuth(); }catch(e){}
 }
 async function createAccount(name){
+  needSpace();
   if(!A.refresh) await anonSignup();
-  try{ await api('POST','profiles',{id:A.uid,display_name:name},'return=minimal'); }
-  catch(e){ if(e.status!==409) throw e; await api('PATCH','profiles?id=eq.'+A.uid,{display_name:name},'return=minimal'); }
+  const put=async()=>{
+    try{ await api('POST','profiles',{id:A.uid,display_name:name},'return=minimal'); }
+    catch(e){ if(e.status!==409) throw e; await api('PATCH','profiles?id=eq.'+A.uid,{display_name:name},'return=minimal'); }
+  };
+  try{ await put(); }
+  catch(e){ if(!e.authLost) throw e; A={pendingDel:A.pendingDel||[]}; await anonSignup(); await put(); }   // halb angelegte Anmeldung ist abgelaufen
   A.name=name; A.code=A.code||newCode(); A.recoverySet=false; saveAuth();
+  try{ if(!localStorage.getItem(CKEY)) localStorage.setItem(CKEY,new Date().toISOString()); }catch(e){}   // Kommentare ab jetzt melden
   await ensureRecovery();
 }
+/* Konto auf dieses Gerät holen. Das bisherige bleibt unangetastet, bis der Server zugestimmt hat. */
+let recSess=null;
 async function recoverAccount(code){
   const c=canonCode(code);
   if(!/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(c)) throw new Error('Code ungueltig');
-  if(!A.refresh) await anonSignup();
-  const r=await rpc('recover_account',{p_code:c});
-  A.name=(r&&r.display_name)||'Ich'; A.code=c; A.recoverySet=true; saveAuth();
-  entries.forEach(e=>{ if(e.shared) e.syncDirty=true; }); save();
+  needSpace();
+  let res;
+  for(let i=0;;i++){
+    if(!recSess) recSess=okSess(await http(SB_URL+'/auth/v1/signup',{method:'POST',headers:authHeaders(),body:JSON.stringify({data:{}})}));
+    try{ res=await http(SB_URL+'/rest/v1/rpc/recover_account',{method:'POST',headers:authHeaders(recSess.access_token),body:JSON.stringify({p_code:c})}); break; }
+    catch(e){ if(i===0 && (e.status===401 || /schon ein Profil/.test(e.message))){ recSess=null; continue; } throw e; }   // letzte Antwort ging verloren
+  }
+  A={pendingDel:A.pendingDel||[]}; setSession(recSess); recSess=null;
+  A.name=(res&&res.display_name)||'Ich'; A.code=c; A.recoverySet=true; A.pull=true; saveAuth();
+  NET=emptyNET(); EV=emptyEV(); UC=null;
+}
+/* Eigene geteilte Whiskys vom Server holen und mit denen auf dem Handy zusammenführen */
+const contentSig=e=>{ const q=sharedPayload(e); delete q.upd; q.tastings.sort((a,b)=>a.id<b.id?-1:1); return J(q); };
+async function pullOwn(){
+  const me=A.uid, rows=await api('GET','shared_whiskys?select=id,local_id,data,updated_at&owner=eq.'+me);
+  if(A.uid!==me) return 0;
+  pullEntries();
+  const del=new Set(A.pendingDel||[]), on=new Set(), before=entries, out=[...entries]; let add=0;
+  rows.forEach(row=>{
+    if(del.has(row.local_id)) return;
+    on.add(row.local_id);
+    const d=cleanShared(row.data,true), at=+(row.data&&row.data.upd)||Date.parse(row.updated_at)||0;
+    d.tastings.forEach(t=>{ if(t.evw && t.eve) t.ev={e:t.eve,w:t.evw}; delete t.evw; delete t.eve; });
+    const i=out.findIndex(e=>e.id===row.local_id);
+    if(i<0){
+      if(!d.name) return;
+      const e={id:row.local_id,created:at,updated:at,...d}; normalizeEntry(e);
+      e.shared=true; e.remoteId=row.id; e.syncDirty=false; out.push(e); add++; return;
+    }
+    const mine=out[i], x=joinEntry(mine,d,at>(mine.updated||mine.created||0)).x;
+    x.shared=true; x.remoteId=row.id; x.syncDirty=contentSig(x)!==contentSig(d); out[i]=x;
+  });
+  // war geteilt, ist es auf dem Server aber nicht mehr: anderswo beendet, nicht heimlich neu teilen
+  entries=out.map(e=>e.shared&&e.remoteId&&!on.has(e.id)?{...e,shared:false,remoteId:'',syncDirty:false}:e);
+  ensureNotesKnown(); ensureMatKnown();
+  if(!save()){ entries=before; throw new Error('Speicher voll'); }
+  A.pull=false; saveAuth(); renderList();
+  return add;
+}
+/* Läuft das Konto inzwischen woanders? Dann gibt es das eigene Profil unter dieser Anmeldung nicht mehr. */
+let movedChk=0;
+async function checkMoved(){
+  if(!hasAcct()) return;
+  const me=A.uid, ps=await api('GET','profiles?select=id&id=eq.'+me);
+  if(A.uid!==me) return;
+  if(Array.isArray(ps) && !ps.length) setMoved(); else movedChk=Date.now();
+}
+function setMoved(){
+  if(A.moved) return;
+  A.moved=true; saveAuth(); NET=emptyNET(); UC=null; showCode=false;
+  updateNavBadge(); rerender(); rerenderEv();
+  toast('Dein Konto wird jetzt auf einem anderen Gerät benutzt. Mehr dazu unter „Konto“.',6000);
+}
+/* Dieses Gerät vom Konto lösen; die Whiskys bleiben hier */
+function detachLocal(){
+  entries.forEach(e=>{ e.shared=false; e.remoteId=''; e.syncDirty=false;
+    e.tastings.forEach(t=>{ if(t.ev){ delete t.ev.dirty; t.ev.gone='konto'; } }); });
+  save();
+  A={}; saveAuth(); showCode=false; UC=null; NET=emptyNET();
+  EV=emptyEV(); try{ localStorage.removeItem(EKEY); }catch(e){}
+  updateNavBadge(); renderList();
 }
 
 /* ---------- Abgleich gleicher Whiskys ---------- */
@@ -1659,75 +1916,126 @@ function mk(name){
   const k=raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w&&!DROPW.has(w)).join(' ');
   return (k||raw.toLowerCase().trim()).slice(0,200);
 }
-function cleanShared(d){
+const UUID=/^[0-9a-f-]{36}$/i;
+function cleanShared(d,full){   // full: eigene Daten, ohne Kürzen
   d=d && typeof d==='object' ? d : {};
-  const s=v=>typeof v==='string'?v.slice(0,3000):(typeof v==='number'?String(v):'');
+  const s=v=>typeof v==='string'?(full?v:v.slice(0,20000)):(typeof v==='number'?String(v):'');
   const arr=v=>Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,60).map(x=>x.slice(0,60)):[];
   const o={name:s(d.name),distillery:s(d.distillery),region:s(d.region),type:s(d.type),abv:s(d.abv),year:s(d.year),age:s(d.age),
     maturation:(Array.isArray(d.maturation)?d.maturation:[]).filter(r=>r&&typeof r==='object').slice(0,6).map(r=>({type:s(r.type),cask:s(r.cask),size:s(r.size)})),
-    tastings:(Array.isArray(d.tastings)?d.tastings:[]).filter(t=>t&&typeof t==='object').slice(0,50).map(t=>{
+    tastings:(Array.isArray(d.tastings)?d.tastings:[]).filter(t=>t&&typeof t==='object').slice(0,full?1000:50).map(t=>{
       const x={id:s(t.id),date:s(t.date),occasion:s(t.occasion),rating:+t.rating>0?Math.min(5,+t.rating):0,bonus:!!t.bonus,notes:s(t.notes),finishLen:flenOk(t.finishLen)};
+      if(UUID.test(t.evw)&&UUID.test(t.eve)){ x.evw=t.evw; x.eve=t.eve; }
       TABS.forEach(k=>{ x[k.notes]=arr(t[k.notes]); x[k.txt]=s(t[k.txt]); }); return x; })};
   if(!o.tastings.length) o.tastings.push({id:'',date:'',occasion:'',rating:0,bonus:false,notes:'',noseNotes:[],tasteNotes:[],finishNotes:[],nose:'',taste:'',finish:''});
   return o;
 }
-const latestOf=d=>[...d.tastings].sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
-const sortedOf=d=>[...d.tastings].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+const sortedOf=d=>[...d.tastings].sort(cmpT);
+const latestOf=d=>sortedOf(d)[0];
 
 /* ---------- Freunde & Geteiltes laden ---------- */
-let NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null};
+const emptyNET=()=>({friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null});
+let NET=emptyNET();
 async function loadInvites(){
   if(!hasAcct()){ NET.invites=null; return; }
   try{ const r=await rpc('my_invites'); NET.invites=Array.isArray(r)?r:[]; }catch(e){ NET.invites=null; }
 }
+/* Bewertung eines Freundes aus einem laufenden Event: erst zeigen, wenn man selbst bewertet hat */
+const evSeen=new Set();   // Event-Whiskys, von denen feststeht, dass man nicht dabei ist
+const ratedOk=x=>!!x && (x.rating>0 || !!x.bonus || TABS.some(k=>((x.d||x)[k.notes]||[]).length>0));
+function evHidden(t){
+  if(!t.evw) return false;
+  const w=EV.whiskys.find(x=>x.id===t.evw); if(!w) return !evSeen.has(t.evw);
+  const e=EV.events.find(x=>x.id===w.event_id); if(!e || evClosed(e)) return false;
+  return !ratedOk(myRatingOf(w.id));
+}
+function visD(raw){
+  const show=raw.tastings.filter(t=>!evHidden(t)); if(show.length===raw.tastings.length) return raw;
+  return {...raw,hid:raw.tastings.length-show.length,tastings:show.length?show:cleanShared({}).tastings};
+}
 async function refreshNet(){
+  const me=A.uid;
   try{
     const [fs,ps,sh]=await Promise.all([
       api('GET','friendships?select=user_a,user_b,created_at'),
       api('GET','profiles?select=id,display_name'),
       api('GET','shared_whiskys?select=id,owner,local_id,match_key,data,updated_at&owner=neq.'+A.uid+'&order=updated_at.desc')
     ]);
+    if(A.uid!==me) return;
+    if(!ps.some(p=>p.id===me)){ setMoved(); return; }
+    movedChk=Date.now();
     NET.names=new Map(ps.map(p=>[p.id,p.display_name]));
     NET.friends=fs.map(f=>{ const id=f.user_a===A.uid?f.user_b:f.user_a; return {id,since:f.created_at,name:NET.names.get(id)||'Freund'}; })
       .sort((a,b)=>a.name.localeCompare(b.name,'de'));
-    NET.shared=sh.map(r=>({...r,d:cleanShared(r.data),name:NET.names.get(r.owner)||'Freund'}));
+    NET.shared=sh.map(r=>({...r,raw:cleanShared(r.data),name:NET.names.get(r.owner)||'Freund',get d(){ return visD(this.raw); }}));
     NET.at=Date.now(); NET.err=''; NET.authLost=false;
-  }catch(e){ NET.err=errMsg(e); NET.authLost=!!e.authLost; throw e; }
+    const unk=[...new Set(NET.shared.flatMap(r=>r.raw.tastings.map(t=>t.evw).filter(Boolean)))].filter(w=>!evSeen.has(w) && !EV.whiskys.some(x=>x.id===w));
+    if(unk.length){ try{ await refreshEvents(true); unk.forEach(w=>evSeen.add(w)); }catch(e){} }
+  }catch(e){ if(A.uid===me){ NET.err=errMsg(e); NET.authLost=!!e.authLost; } throw e; }
 }
 
 /* ---------- Teilen: Hochladen ---------- */
 function sharedPayload(e){
   return {name:e.name,distillery:e.distillery||'',region:e.region||'',type:e.type||'',abv:e.abv||'',year:e.year||'',age:e.age||'',
-    maturation:e.maturation||[],
+    maturation:e.maturation||[],upd:e.updated||e.created||0,
     tastings:e.tastings.map(t=>({id:t.id,date:t.date,occasion:t.occasion,rating:t.rating,bonus:t.bonus,
-      noseNotes:t.noseNotes,tasteNotes:t.tasteNotes,finishNotes:t.finishNotes,finishLen:t.finishLen||'',nose:t.nose,taste:t.taste,finish:t.finish,notes:t.notes}))};
+      noseNotes:t.noseNotes,tasteNotes:t.tasteNotes,finishNotes:t.finishNotes,finishLen:t.finishLen||'',nose:t.nose,taste:t.taste,finish:t.finish,notes:t.notes,
+      ...(t.ev&&!t.ev.gone&&t.ev.e?{evw:t.ev.w,eve:t.ev.e}:{})}))};
 }
-async function pushShared(e){
+const syncErr=new Map();   // Whisky-ID -> warum das Hochladen nicht geht
+async function pushShared(id){
+  const e=byId(id), me=A.uid; if(!e||!e.shared) return;
+  const sent=sharedPayload(e), sig=J(sent);
   const rows=await api('POST','shared_whiskys?on_conflict=owner,local_id',
-    {owner:A.uid,local_id:e.id,match_key:mk(e.name),data:sharedPayload(e)},'resolution=merge-duplicates,return=representation');
-  const r=Array.isArray(rows)?rows[0]:rows;
-  if(r && r.id) e.remoteId=r.id;
-  e.syncDirty=false; save();
+    {owner:me,local_id:id,match_key:mk(e.name),data:sent},'resolution=merge-duplicates,return=representation');
+  if(A.uid!==me) return;
+  const x=Array.isArray(rows)?rows[0]:rows, n=byId(id);   // inzwischen kann sich der Eintrag geändert haben
+  syncErr.delete(id);
+  if(!n || !n.shared){ queueDel(id); syncAgain=true; return; }   // währenddessen beendet oder gelöscht: wieder entfernen
+  if(x && x.id) n.remoteId=x.id;
+  if(J(sharedPayload(n))===sig) n.syncDirty=false; else { n.syncDirty=true; syncAgain=true; }
+  save();
 }
-let syncing=false;
-async function syncPending(){
-  if(syncing || !hasAcct() || navigator.onLine===false) return;
-  syncing=true;
-  try{
-    for(const e of entries.filter(x=>x.shared && (x.syncDirty||!x.remoteId))){
-      try{ await pushShared(e); }catch(er){ if(er.offline||er.authLost) break; }
+/* Abgleich mit dem Server. Läuft schon einer, wird danach nochmal geprüft; alle Aufrufer warten auf das Ende. */
+let syncP=null, syncAgain=false;
+function syncPending(){
+  if(!hasAcct() || navigator.onLine===false) return Promise.resolve();
+  if(syncP){ syncAgain=true; return syncP; }
+  syncP=(async()=>{ let n=0; do{ syncAgain=false; await syncOnce(); }while(syncAgain && ++n<20); })()
+    .catch(()=>{}).finally(()=>{ syncP=null; });
+  return syncP;
+}
+async function syncOnce(){
+  if(!movedChk) await checkMoved();
+  if(!hasAcct()) return;
+  if(A.pull) await pullOwn();
+  for(const lid of [...(A.pendingDel||[])]){
+    try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(lid),undefined,'return=minimal');
+      A.pendingDel=(A.pendingDel||[]).filter(x=>x!==lid); saveAuth(); }
+    catch(er){ if(er.offline||er.authLost) return; }
+  }
+  for(const id of entries.filter(x=>x.shared).map(x=>x.id)){
+    const e=byId(id); if(!e || !e.shared || !(e.syncDirty||!e.remoteId) || (A.pendingDel||[]).includes(id)) continue;
+    try{ await pushShared(id); }
+    catch(er){
+      if(er.offline||er.authLost) return;
+      if(er.status===403||er.status===409){ await checkMoved(); if(!hasAcct()) return; }
+      syncErr.set(id,errMsg(er));
     }
-    await pushEventRatings();
-    for(const lid of [...(A.pendingDel||[])]){
-      try{ await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(lid),undefined,'return=minimal');
-        A.pendingDel=A.pendingDel.filter(x=>x!==lid); saveAuth(); }
-      catch(er){ if(er.offline||er.authLost) break; }
-    }
-  } finally { syncing=false; }
+  }
+  await pushEventRatings();
 }
 
 /* ---------- Einladung ---------- */
-let PENDING_INV=null, showCode=false;
+const IKEY='whisky-logbuch-invite-v1';   // offene Einladung, übersteht auch das Schließen der App
+let PENDING_INV=(()=>{ try{ const x=JSON.parse(localStorage.getItem(IKEY)); return x && /^[0-9a-f]{32}$/.test(x.t) && Date.now()-x.at<7*86400000 ? x.t : null; }catch(e){ return null; } })(), showCode=false;
+function setInv(t){ PENDING_INV=t||null; try{ if(t) localStorage.setItem(IKEY,J({t,at:Date.now()})); else localStorage.removeItem(IKEY); }catch(e){} }
+const inviteMsg=link=>`Komm in mein Whisky-Logbuch: ${link}\nNeu hier? Dann installiere zuerst die App. Du brauchst außerdem einen Freischaltcode, frag mich danach.`;
+async function shareInvite(link){
+  const text=inviteMsg(link);
+  try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch: Einladung',text}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+  toast(await copyText(text)?'Nachricht mit Link kopiert':'Kopieren nicht möglich');
+}
 const inviteLink=tok=>location.href.split(/[#?]/)[0].replace(/index\.html$/,'')+'#invite='+tok;
 function parseInvite(s){
   s=String(s||'').trim();
@@ -1755,9 +2063,10 @@ function saveReq(r){ try{ localStorage.setItem(RKEY,JSON.stringify(r)); }catch(e
 const fmtCode=c=>String(c).replace(/^(.{4})(.{4})$/,'$1-$2');
 // Einmal-Code aus der Eingabe lesen, auch wenn die ganze Nachricht eingefügt wurde
 function parseUnlock(s){
-  s=String(s||'');
+  s=String(s||'').trim().replace(/[.,;!]+$/,'');
+  const w=s.match(/code\s*[:=]?\s*([A-HJ-NP-Z2-9]{4}[\s\-–—]?[A-HJ-NP-Z2-9]{4})(?![A-Za-z0-9])/i);
   const m=s.match(/(?:^|[^A-Za-z0-9-])([A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4})(?![A-Za-z0-9-])/);
-  const t=(m?m[1]:s).toUpperCase().replace(/[\s\-–—]+/g,'');
+  const t=(m?m[1]:w?w[1]:s).toUpperCase().replace(/[\s\-–—]+/g,'');
   return /^[A-HJ-NP-Z2-9]{8}$/.test(t)?t:null;
 }
 async function redeemUnlock(code){
@@ -1820,7 +2129,7 @@ $('sheetK').addEventListener('click',async ev=>{
 const fmtDT=iso=>{ const d=new Date(iso); if(isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0'); return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 function sharedCardHTML(r,sub){
   const t=latestOf(r.d), meta=[r.d.distillery,r.d.region,r.d.year?('Jg. '+r.d.year):''].filter(Boolean).join(' · ');
-  return `<div class="card" data-sid="${esc(r.id)}"><div class="cardtop"><div><h3>${esc(r.d.name)}</h3><div class="sub">${esc(sub||('von '+r.name))}${meta?' · '+esc(meta):''}</div></div>${ratingHTML(t,15)}</div>${noteRowsHTML(t)}</div>`;
+  return `<div class="card" data-sid="${esc(r.id)}"><div class="cardtop"><div><h3>${esc(r.d.name)}</h3><div class="sub">${esc(sub||('von '+r.name))}${meta?' · '+esc(meta):''}</div></div>${ratingHTML(t,15)}</div>${noteRowsHTML(t)}${r.d.hid?'<div class="sub" style="margin-top:8px">🔒 Event-Bewertung noch verdeckt</div>':''}</div>`;
 }
 let curFriend=null;
 const isActive=id=>$(id).classList.contains('active');
@@ -1830,6 +2139,7 @@ function rerender(){
   if(isActive('vAccount')) renderAccount();
 }
 function noAcctCard(title,text){
+  if(A.moved) return `<div class="card note"><b>Dein Konto ist umgezogen</b><div class="sub" style="margin-top:6px;line-height:1.5">Es wird jetzt auf einem anderen Gerät benutzt.</div><button type="button" class="primary" data-act="toacct" style="width:100%;margin-top:12px">Zum Konto</button></div>`;
   return `<div class="card"><h3>${esc(title)}</h3><div class="sub" style="margin-top:6px;line-height:1.5">${esc(text)} Dafür brauchst du ein Konto. Es ist anonym, du wählst nur einen Anzeigenamen.</div><button type="button" class="primary" data-act="toacct" style="width:100%;margin-top:12px">Konto anlegen</button></div>`;
 }
 function renderFriends(){
@@ -1838,7 +2148,8 @@ function renderFriends(){
   if(!hasAcct()){
     h+=unlockNote();
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege unter „Konto“ ein Konto an, dann wird sie angenommen.</div>`;
-    h+=noAcctCard('Freunde einladen','Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleicht eure Bewertungen.');
+    h+=noAcctCard('Freunde einladen','Lade Freunde vor Ort per QR-Code ein, teile einzelne Whiskys und vergleiche eure Bewertungen.');
+    if(!A.moved && !PENDING_INV) h+=`<button type="button" data-act="accept" style="width:100%">Einladung annehmen</button>`;
     box.innerHTML=h; return;
   }
   if(NET.err) h+=`<div class="card note">${esc(NET.err)}${NET.authLost&&A.code?`<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button>`:''}</div>`;
@@ -1846,6 +2157,7 @@ function renderFriends(){
   if(NET.invites && NET.invites.length){
     h+=`<h3 class="sect">Offene Einladungen (${NET.invites.length})</h3>`+NET.invites.map(i=>`<div class="card invc"><div class="sub">Erstellt ${esc(fmtDT(i.created_at))} · gültig bis ${esc(fmtDT(i.expires_at))}</div><div class="row"><button type="button" data-ishare="${esc(i.token)}">Link teilen</button><button type="button" class="danger" data-irev="${esc(i.token)}">Zurückziehen</button></div></div>`).join('');
   }
+  if(!NET.at){ box.innerHTML=h+`<h3 class="sect">Deine Freunde</h3><div class="hint" style="margin-top:0">${NET.err?'Gerade nicht abrufbar. Sobald du wieder Internet hast, erscheinen sie hier.':'Lade …'}</div>`; return; }
   h+=`<h3 class="sect">Deine Freunde (${NET.friends.length})</h3>`;
   h+=NET.friends.length
     ? NET.friends.map(f=>{
@@ -1870,28 +2182,32 @@ function renderFriend(){
 }
 function renderAccount(){
   const box=$('account'); let h='';
-  if(!hasAcct()){
+  if(A.moved){
+    h+=`<div class="card note"><b>Dein Konto ist umgezogen</b><div class="sub" style="margin-top:6px;line-height:1.5">„${esc(A.name||'')}“ wird jetzt auf einem anderen Gerät benutzt. Hier kannst du deine Whiskys weiter ansehen und eintragen, aber nichts mehr teilen.</div>
+      <button type="button" class="primary" data-act="takeback" style="width:100%;margin-top:12px">Konto hierher zurückholen</button>
+      <button type="button" data-act="dropacct" style="width:100%;margin-top:10px">Ohne Konto weitermachen</button></div>`;
+  } else if(!hasAcct()){
     h+=`<div class="card"><h3>Konto anlegen</h3><div class="sub" style="margin-top:6px;line-height:1.5">Mit einem Konto lädst du Freunde per QR-Code ein, teilst Whiskys und planst Events. Es ist anonym, du wählst nur einen Anzeigenamen. Deine Whiskys bleiben auf diesem Gerät.</div></div>`;
     h+=unlockNote();
     if(PENDING_INV) h+=`<div class="card note">Du hast eine Einladung erhalten. Lege ein Konto an, dann wird sie angenommen.</div>`;
     h+=`<label for="fr_name">Dein Anzeigename (sehen deine Freunde)</label><input id="fr_name" maxlength="40" autocomplete="off" placeholder="z. B. Flo">
       <button type="button" class="primary" data-act="create" style="width:100%;margin-top:12px">Konto anlegen</button>`;
     if(PENDING_INV) h+=`<button type="button" data-act="copyinv" style="width:100%;margin-top:10px">Einladungslink kopieren</button><div class="hint">Hast du den Link im Browser statt in der installierten App geöffnet? Dann hat der Browser einen eigenen Speicher. Kopiere den Link und füge ihn in der installierten App unter „Freunde → Einladung annehmen“ ein.</div>`;
-    h+=`<h3 class="sect">Schon ein Konto?</h3><div class="hint" style="margin-top:0">Mit deinem Wiederherstellungscode holst du Konto, Freunde, Freigaben und Events auf dieses Gerät.</div>
+    h+=`<h3 class="sect">Schon ein Konto?</h3><div class="hint" style="margin-top:0">Mit deinem Wiederherstellungscode holst du Konto, Freunde, Events und deine geteilten Whiskys auf dieses Gerät. Whiskys, die du nicht geteilt hast, kommen nur über ein Backup mit.</div>
       <input id="fr_code" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="margin-top:8px">
       <button type="button" data-act="recover" style="width:100%;margin-top:10px">Konto wiederherstellen</button>`;
   } else {
     h+=`<div class="card"><div class="sub">Angemeldet als</div><h3 style="font-size:20px;margin-top:2px">${esc(A.name)}</h3></div>`;
     if(NET.authLost && A.code) h+=`<div class="card note">${esc(NET.err)}<br><button type="button" data-act="relogin" style="margin-top:8px">Mit Wiederherstellungscode neu anmelden</button></div>`;
     h+=`<button type="button" data-act="rename" style="width:100%">Namen ändern</button>
-      <h3 class="sect">Wiederherstellungscode</h3><div class="hint" style="margin-top:0;line-height:1.5">Das Konto liegt nur in diesem Browser bzw. dieser App; Browser und installierte App haben getrennten Speicher. Mit dem Code holst du das Konto auf ein neues Gerät. Danach funktioniert es nur noch dort.</div>
+      <h3 class="sect">Wiederherstellungscode</h3><div class="hint" style="margin-top:0;line-height:1.5">Mit dem Code holst du dein Konto samt geteilten Whiskys auf ein neues Gerät. Danach funktioniert es nur noch dort. Mach vorher auch ein Backup, damit deine privaten Whiskys mitkommen.</div>
       <button type="button" data-act="showcode" style="width:100%;margin-top:10px">${showCode?'Code verbergen':'Wiederherstellungscode anzeigen'}</button>`;
     if(showCode) h+=`<div class="code">${esc(A.code||'–')}</div><div class="hint">Notiere dir den Code an einem sicheren Ort. Wer ihn kennt, kann dein Konto übernehmen.</div><button type="button" data-act="copycode" style="width:100%;margin-top:6px">Code kopieren</button>`;
-    if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Die Wiederherstellung ist noch nicht auf dem Server eingerichtet (SQL-Nachtrag fehlt oder du warst offline). Sie wird beim nächsten Aktualisieren erneut versucht.</div>`;
+    if(!A.recoverySet) h+=`<div class="hint" style="color:var(--danger)">Der Code ist noch nicht auf dem Server gespeichert, vermutlich warst du offline. Es wird beim nächsten Aktualisieren erneut versucht.</div>`;
   }
   if(hasAcct() && UC) h+=`<h3 class="sect">Freischaltcodes</h3><div class="hint" style="margin-top:0;line-height:1.5">Schalte Freunde für die App frei. Jeder Code gilt für ein Gerät und 30 Tage. Diesen Bereich siehst nur du.</div>
     <button type="button" data-act="ucodes" style="width:100%;margin-top:10px">Freischaltcodes verwalten${ucOpen().length?` (${ucOpen().length} offen)`:''}</button>`;
-  h+=`<h3 class="sect">Daten auf diesem Gerät</h3><div class="hint" style="margin-top:0;line-height:1.5">${entries.length} ${entries.length===1?'Whisky':'Whiskys'}. Deine Einträge liegen nur auf diesem Gerät. Mach regelmäßig ein Backup.</div>
+  h+=`<h3 class="sect">Daten auf diesem Gerät</h3><div class="hint" style="margin-top:0;line-height:1.5">${entries.length} ${entries.length===1?'Whisky':'Whiskys'}. Alles liegt auf diesem Gerät, geteilte Whiskys zusätzlich als Kopie auf dem Server. Mach regelmäßig ein Backup.</div>
     <button type="button" data-act="backup" style="width:100%;margin-top:10px">Backup &amp; Wiederherstellung</button>
     <button type="button" data-act="manage" style="width:100%;margin-top:10px">Noten, Regionen &amp; Fässer verwalten</button>
     <button type="button" data-act="news" style="width:100%;margin-top:10px">Was ist neu?</button>
@@ -1923,9 +2239,7 @@ async function onAct(ev){
   if(b.dataset.fid){ openFriend(b.dataset.fid); return; }
   if(b.dataset.sid){ openShared(b.dataset.sid,'friend'); return; }
   if(b.dataset.ishare){
-    const link=inviteLink(b.dataset.ishare);
-    try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch: Einladung',text:'Komm in mein Whisky-Logbuch:',url:link}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
-    toast(await copyText(link)?'Link kopiert':'Kopieren nicht möglich'); return;
+    await shareInvite(inviteLink(b.dataset.ishare)); return;
   }
   if(b.dataset.irev){
     if(!confirm('Einladung zurückziehen?\nDer Link funktioniert danach nicht mehr.')) return;
@@ -1949,6 +2263,10 @@ async function onAct(ev){
   if(act==='install'){ showInst(null); return; }
   if(act==='privacy'){ $('sheetP').hidden=false; $('sheetP').querySelector('.sheetbox').scrollTop=0; return; }
   if(act==='delacct'){ deleteAccount(b); return; }
+  if(act==='dropacct'){
+    if(!confirm('Ohne Konto weitermachen?\nDeine Whiskys bleiben auf diesem Gerät. Dein Konto läuft auf dem anderen Gerät normal weiter.')) return;
+    detachLocal(); rerender(); return;
+  }
   if(act==='ucodes'){ openK(); return; }
   if(act==='showcode'){ showCode=!showCode; rerender(); return; }
   if(act==='copycode'){ toast(await copyText(A.code)?'Code kopiert':'Kopieren nicht möglich'); return; }
@@ -1962,31 +2280,38 @@ async function onAct(ev){
     if(nm===A.name){ return; }
     b.disabled=true;
     try{
-      await api('PATCH','profiles?id=eq.'+A.uid,{display_name:nm},'return=minimal');
+      const rows=await api('PATCH','profiles?id=eq.'+A.uid,{display_name:nm},'return=representation');
+      if(Array.isArray(rows) && !rows.length){ setMoved(); return; }   // Konto läuft inzwischen woanders
       A.name=nm; saveAuth(); toast('Name geändert ✓');
       refreshEvents().catch(()=>{});
     }catch(e){ toast(errMsg(e)); }
     rerender(); return;
   }
   b.disabled=true;
+  const keep={fr_name:($('fr_name')||{}).value,fr_code:($('fr_code')||{}).value};
+  let failed=false;
+  // nach dem Holen des Kontos: geteilte Whiskys zurückholen, Einladung annehmen, alles laden
+  const after=async msg=>{
+    showCode=false; let n=0; try{ n=await pullOwn(); }catch(e){}   // klappt es jetzt nicht, holt es der nächste Abgleich nach
+    toast(msg+(n?` – ${n} ${n===1?'geteilter Whisky':'geteilte Whiskys'} zurückgeholt`:''),n?4500:undefined);
+    if(PENDING_INV){ try{ await acceptInvite(PENDING_INV); setInv(null); }catch(e){ if(!e.offline) setInv(null); toast(errMsg(e)); } }
+    syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
+  };
   try{
     if(act==='create'){
       const nm=($('fr_name').value||'').trim().replace(/\s+/g,' ').slice(0,40);
       if(!nm){ toast('Bitte einen Namen eingeben'); b.disabled=false; return; }
       await createAccount(nm); showCode=true;
       let host=''; try{ host=await claimUnlock(); }catch(e){}
-      if(PENDING_INV){ const t=PENDING_INV; PENDING_INV=null; try{ await acceptInvite(t); }catch(e){ toast(errMsg(e)); } }
+      if(PENDING_INV){ try{ await acceptInvite(PENDING_INV); setInv(null); }catch(e){ if(!e.offline) setInv(null); toast(errMsg(e)); } }
       else toast(host?`Konto angelegt, du und ${host} seid jetzt Freunde 🎉 Notiere dir den Wiederherstellungscode.`:'Konto angelegt – notiere dir den Wiederherstellungscode',host?5000:undefined);
       syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
-    } else if(act==='recover'){
-      await recoverAccount($('fr_code').value); showCode=false; toast('Konto wiederhergestellt');
-      syncPending(); loadFriends(); refreshEvents().then(updateNavBadge).catch(()=>{});
-    } else if(act==='relogin'){
-      const code=A.code; A={code,pendingDel:A.pendingDel||[]}; saveAuth(); NET.err=''; NET.authLost=false;
-      await recoverAccount(code); toast('Wieder angemeldet'); syncPending(); loadFriends();
-    }
-  }catch(e){ toast(errMsg(e)); }
+    } else if(act==='recover'){ await recoverAccount($('fr_code').value); await after('Konto wiederhergestellt'); }
+    else if(act==='relogin'){ await recoverAccount(A.code); await after('Wieder angemeldet'); }
+    else if(act==='takeback'){ await recoverAccount(A.code||''); await after('Konto zurückgeholt'); }
+  }catch(e){ failed=true; toast(act==='takeback'&&/Code ungueltig/.test(e.message||'')?'Dieses Konto gibt es nicht mehr. Du kannst ohne Konto weitermachen.':errMsg(e),4000); }
   rerender();
+  if(failed) for(const k in keep) if(keep[k] && $(k)) $(k).value=keep[k];   // Eingabe nach einem Fehler behalten
 }
 ['friends','friend','account'].forEach(id=>$(id).addEventListener('click',onAct));
 
@@ -1994,19 +2319,14 @@ function closeP(){ $('sheetP').hidden=true; }
 $('pClose').onclick=closeP;
 $('sheetP').addEventListener('click',e=>{ if(e.target===$('sheetP')) closeP(); });
 async function deleteAccount(b){
+  if(!UC){ try{ await loadUC(); }catch(e){} }
   if(UC && !confirm('Du bist der Betreiber der App. Mit dem Konto verschwinden auch alle Freischaltcodes, und du kannst keine neuen mehr erstellen, bis du das SQL-Skript für ein neues Konto ausführst.\n\nTrotzdem weiter?')) return;
   if(!confirm('Konto löschen?\n\nGelöscht werden auf dem Server: dein Profil, deine Freundschaften, deine geteilten Whiskys samt Kommentaren, deine Kommentare bei Freunden und deine Event-Teilnahmen.\n\nEvents, die du leitest, gehen an den Teilnehmer, der am längsten dabei ist. Deine Event-Bewertungen und Whiskys, die du zu Events hinzugefügt hast, bleiben als „Gelöschtes Konto“.\n\nDeine Whiskys auf diesem Handy bleiben erhalten.')) return;
   if(!confirm('Wirklich endgültig löschen?\nDas lässt sich nicht rückgängig machen. Dein Wiederherstellungscode funktioniert danach nicht mehr.')) return;
   b.disabled=true;
   try{ await rpc('delete_my_account'); }
   catch(e){ toast(errMsg(e),5000); b.disabled=false; return; }
-  entries.forEach(e=>{ e.shared=false; e.remoteId=''; e.syncDirty=false;
-    e.tastings.forEach(t=>{ if(t.ev){ delete t.ev.dirty; t.ev.gone=true; } }); });
-  save();
-  A={}; saveAuth(); showCode=false; UC=null;
-  NET={friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null};
-  EV=emptyEV(); try{ localStorage.removeItem(EKEY); }catch(e){}
-  updateNavBadge(); renderList();
+  detachLocal();
   toast('Konto gelöscht. Deine Whiskys sind weiter auf diesem Handy.',5000);
   rerender();
 }
@@ -2019,7 +2339,7 @@ async function openInvite(){
     const n0=(await api('GET','friendships?select=user_a')).length;
     const tok=String(await rpc('create_invite')), link=inviteLink(tok);
     $('qrBox').innerHTML=qrSvg(link); $('iShare').hidden=false; $('iShare').dataset.link=link;
-    $('qrHint').textContent='Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 7 Tage und nur einmal. Du kannst den Link auch per Nachricht schicken.';
+    $('qrHint').textContent='Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 7 Tage und nur einmal. Du kannst den Link auch per Nachricht schicken. Wer die App noch nicht hat, braucht zusätzlich einen Freischaltcode'+(UC?'. Tipp: Schick neuen Leuten gleich einen Freischaltcode (unter „Konto“), der macht euch auch zu Freunden.':'.');
     clearInterval(invTimer); const t0=Date.now();
     invTimer=setInterval(async()=>{
       if(Date.now()-t0>15*60000 || $('sheetI').hidden){ clearInterval(invTimer); return; }
@@ -2033,8 +2353,7 @@ $('iClose').onclick=closeInvite;
 $('sheetI').addEventListener('click',e=>{ if(e.target===$('sheetI')) closeInvite(); });
 $('iShare').onclick=async()=>{
   const link=$('iShare').dataset.link; if(!link) return;
-  try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch: Einladung',text:'Komm in mein Whisky-Logbuch:',url:link}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
-  toast(await copyText(link)?'Link kopiert':'Kopieren nicht möglich');
+  await shareInvite(link);
 };
 
 let aTok=null;
@@ -2044,24 +2363,28 @@ function openAccept(tok){
   $('aHint').textContent=tok?'Du wirst mit der Person befreundet, die diese Einladung erstellt hat. Ihr seht dann gegenseitig, was ihr teilt.':'Füge den Einladungslink oder -code ein, den dein Freund dir geschickt hat.';
   $('sheetA').hidden=false;
 }
-function closeA(){ $('sheetA').hidden=true; aTok=null; }
+function closeA(){ $('sheetA').hidden=true; if(aTok && aTok===PENDING_INV) setInv(null); aTok=null; }
 $('aCancel').onclick=closeA;
 $('sheetA').addEventListener('click',e=>{ if(e.target===$('sheetA')) closeA(); });
 $('aCopy').onclick=async()=>{ toast(await copyText(inviteLink(aTok))?'Link kopiert':'Kopieren nicht möglich'); };
 $('aOk').onclick=async()=>{
   const tok=aTok||parseInvite($('aCode').value);
   if(!tok){ toast('Das ist kein gültiger Einladungscode'); return; }
+  if(!hasAcct()){ setInv(tok); $('sheetA').hidden=true; aTok=null; openAccount(); toast('Gemerkt! Lege noch ein Konto an, dann wird die Einladung angenommen.',4500); return; }
   $('aOk').disabled=true;
-  try{ await acceptInvite(tok); PENDING_INV=null; closeA(); rerender(); }
+  try{ await acceptInvite(tok); setInv(null); closeA(); rerender(); }
   catch(e){ toast(errMsg(e)); }
   $('aOk').disabled=false;
 };
 function handleHash(){
   const m=(location.hash||'').match(/invite=([0-9a-f]{32})/i); if(!m) return;
-  PENDING_INV=m[1].toLowerCase();
+  setInv(m[1].toLowerCase());
   try{ history.replaceState({v:1},'',location.href.split('#')[0]); }catch(e){}
-  if(hasAcct()) openAccept(PENDING_INV); else openAccount();
+  if(hasAcct()) openAccept(PENDING_INV);
+  else if(isActive('vForm')) toast('Einladung gemerkt. Speichere zuerst deinen Whisky und lege dann unter „Konto“ ein Konto an.',5000);
+  else openAccount();
 }
+window.addEventListener('hashchange',()=>{ if(!document.body.classList.contains('locked')) handleHash(); });
 
 /* ---------- Geteilten Whisky ansehen & vergleichen ---------- */
 let shCur=null, shFrom='friends';
@@ -2088,12 +2411,13 @@ function compareHTML(mine,theirs,fname){
 function renderShared(row,tid){
   shCur=row;
   const d=row.d, list=sortedOf(d), t=(tid&&list.find(x=>x.id===tid))||list[0], map=noteMap();
-  const meta=[['Destillerie',d.distillery],['Region / Land',d.region],['Art',d.type],['Jahrgang',d.year],['Alter',d.age?d.age+' Jahre':''],['Alkohol',d.abv?fmt(d.abv)+' % vol.':'']].filter(m=>m[1]);
+  const meta=[['Destillerie',d.distillery],['Region / Land',d.region],['Art',d.type],['Jahrgang',d.year],['Alter',fAge(d.age)],['Alkohol',fAbv(d.abv)]].filter(m=>m[1]);
   const mat=d.maturation.map(r=>{ const p=[r.cask,r.size].filter(Boolean).join(' · '); return r.type?(p?`${r.type}: ${p}`:r.type):p; }).filter(Boolean);
   const sec=(h,v)=>v?`<div class="dl"><b>${h}</b><p>${esc(v)}</p></div>`:'';
+  const hid=d.hid?`<div class="card note" style="margin:14px 0 0"><div class="sub" style="line-height:1.5">🔒 ${esc(row.name)} hat diesen Whisky im Event bewertet. Du siehst die Bewertung, sobald du ihn selbst bewertet hast oder das Event abgeschlossen ist.</div></div>`:'';
   const mine=entries.find(x=>mk(x.name)===row.match_key);
   const chips=list.length>1?`<div class="dl"><b>Verkostungen (${list.length})</b><div class="chips">${list.map(x=>`<button type="button" class="chip ${x===t?'on':''}" data-stid="${esc(x.id)}">${esc(fmtDate(x.date)||'ohne Datum')}${x.rating>0?` · ${fmt(x.rating)}★`:''}${x.bonus?' ✦':''}</button>`).join('')}</div></div>`:'';
-  $('shared').innerHTML=`<h2>${esc(d.name)}</h2><div class="sub" style="margin-top:2px">geteilt von ${esc(row.name)}</div>
+  $('shared').innerHTML=`<h2>${esc(d.name)}</h2><div class="sub" style="margin-top:2px">geteilt von ${esc(row.name)}</div>${hid}
     ${mine?compareHTML(mine,d,row.name):''}
     <div class="meta">${meta.map(m=>`<div><small>${m[0]}</small>${esc(m[1])}</div>`).join('')}</div>
     ${mat.length?sec('Reifung',mat.join('\n')):''}
@@ -2126,9 +2450,10 @@ async function loadComments(box){
   catch(e){ box.innerHTML=`<div class="hint">${esc(errMsg(e))}</div>`; }
 }
 function drawComments(box,rows){
-  const owner=box.dataset.owner;
+  const owner=box.dataset.owner, old=box.querySelector('.cmin'), text=old?old.value:(box.dataset.keep||''); delete box.dataset.keep;   // Angefangenes behalten
   box.innerHTML=(rows.length?rows.map(c=>`<div class="cm"><div class="cmh"><b>${esc(c.author===A.uid?'Du':(c.author_name||NET.names.get(c.author)||'Freund'))}</b><span class="sub">${esc(fmtDT(c.created_at))}</span>${(c.author===A.uid||owner===A.uid)?`<button type="button" class="ghost x" data-cmdel="${esc(c.id)}" aria-label="Kommentar löschen">✕</button>`:''}</div><p>${esc(c.body)}</p></div>`).join(''):'<div class="hint" style="margin-top:0">Noch keine Kommentare.</div>')
     +`<textarea class="cmin" maxlength="1000" placeholder="Kommentar schreiben …" style="margin-top:10px"></textarea><button type="button" class="primary" data-cmsend="1" style="margin-top:8px;width:100%">Kommentar senden</button>`;
+  if(text) box.querySelector('.cmin').value=text;
 }
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-cmsend],[data-cmdel]'); if(!b) return;
@@ -2139,7 +2464,7 @@ document.addEventListener('click',async ev=>{
       const ta=box.querySelector('.cmin'), body=ta.value.trim();
       if(!body){ toast('Bitte einen Kommentar schreiben'); b.disabled=false; return; }
       await api('POST','comments',{shared_whisky_id:box.dataset.sid,author:A.uid,body},'return=minimal');
-      await loadComments(box); toast('Kommentar gesendet');
+      ta.value=''; await loadComments(box); toast('Kommentar gesendet');
     } else {
       if(!confirm('Kommentar löschen?')){ b.disabled=false; return; }
       await api('DELETE','comments?id=eq.'+encodeURIComponent(b.dataset.cmdel),undefined,'return=minimal');
@@ -2150,17 +2475,19 @@ document.addEventListener('click',async ev=>{
 
 /* ---------- Detail meines Whiskys: Teilen, Vergleich, Kommentare ---------- */
 function shareStateText(e){
-  if(!e.shared) return 'Nicht geteilt – nur auf diesem Gerät.';
+  if(!e.shared) return (A.pendingDel||[]).includes(e.id) ? 'Wird beendet, sobald du online bist. Bis dahin sehen Freunde den Whisky noch.' : 'Nicht geteilt – nur auf diesem Gerät.';
+  if(e.syncDirty && syncErr.has(e.id)) return 'Hochladen klappt nicht: '+syncErr.get(e.id);
   return (e.syncDirty||!e.remoteId) ? 'Wartet auf Synchronisierung …' : 'Deine Freunde sehen Bewertung, Noten und Texte.';
 }
 function renderSocial(){
   const e=entries.find(x=>x.id===detailId), box=$('social'); if(!e){ box.innerHTML=''; return; }
+  const old=box.querySelector('.cmin'), keep=old&&box.dataset.eid===e.id?old.value:''; box.dataset.eid=e.id;
   if(!hasAcct()){
-    box.innerHTML=`<div class="tbox"><b style="font-size:15px">Mit Freunden teilen</b><div class="hint">Teile diesen Whisky mit deinen Freunden und vergleicht eure Bewertungen.</div><button type="button" id="gSetup" style="margin-top:8px">Freunde-Funktion einrichten</button></div>`;
+    box.innerHTML=`<div class="tbox"><b style="font-size:15px">Mit Freunden teilen</b><div class="hint">Teile diesen Whisky mit deinen Freunden und vergleiche eure Bewertungen.</div><button type="button" id="gSetup" style="margin-top:8px">Freunde-Funktion einrichten</button></div>`;
     return;
   }
   box.innerHTML=`<div class="tbox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b style="font-size:15px">Mit Freunden teilen</b><div class="hint" id="shareState" style="margin-top:2px">${esc(shareStateText(e))}</div></div><button type="button" class="switch ${e.shared?'on':''}" id="gShare" role="switch" aria-checked="${!!e.shared}" aria-label="Mit Freunden teilen"><i></i></button></div><div id="socCmp"></div><div id="socCm"></div></div>`;
-  if(e.shared && e.remoteId){ $('socCm').innerHTML=commentsShell(e.remoteId,A.uid); loadComments($('socCm').querySelector('.cms')); }
+  if(e.shared && e.remoteId){ $('socCm').innerHTML=commentsShell(e.remoteId,A.uid); const c=$('socCm').querySelector('.cms'); if(keep) c.dataset.keep=keep; loadComments(c); }
   loadSocialCompare(e);
 }
 async function loadSocialCompare(e){
@@ -2169,18 +2496,20 @@ async function loadSocialCompare(e){
   const m=NET.shared.filter(r=>r.match_key===mk(e.name));
   box.innerHTML=m.length?`<div class="sect" style="margin-top:16px">Freunde mit diesem Whisky</div>`+m.map(r=>sharedCardHTML(r)).join('')+`<div class="hint" style="margin-top:-4px">Antippen zum Vergleichen und Kommentieren.</div>`:'';
 }
+function updSocial(id){ if(detailId===id && isActive('vDetail')) renderSocial(); }
 async function toggleShare(){
-  const e=entries.find(x=>x.id===detailId); if(!e) return;
+  const e=byId(detailId); if(!e) return;
+  const id=e.id;
   if(!e.shared){
-    e.shared=true; e.syncDirty=true; save(); renderSocial(); renderList();
-    await syncPending(); renderSocial();
-    if(e.syncDirty||!e.remoteId) toast('Wird synchronisiert, sobald du online bist');
+    e.shared=true; e.syncDirty=true; if(!save()){ e.shared=false; return; }
+    renderSocial(); renderList();
+    await syncPending(); updSocial(id);
+    const n=byId(id); if(n && n.shared && (n.syncDirty||!n.remoteId)) toast(syncErr.get(id)||'Wird geteilt, sobald du online bist');
   } else {
     if(!confirm('Freigabe beenden?\nDeine Freunde sehen den Whisky dann nicht mehr, und alle Kommentare dazu werden gelöscht.')) return;
-    try{
-      await api('DELETE','shared_whiskys?owner=eq.'+A.uid+'&local_id=eq.'+encodeURIComponent(e.id),undefined,'return=minimal');
-      e.shared=false; e.remoteId=''; e.syncDirty=false; save(); renderSocial(); renderList(); toast('Nicht mehr geteilt');
-    }catch(er){ toast(errMsg(er)); }
+    e.shared=false; e.remoteId=''; e.syncDirty=false; save(); queueDel(id); renderSocial(); renderList();
+    await syncPending(); updSocial(id);
+    toast((A.pendingDel||[]).includes(id)?'Wird beendet, sobald du online bist':'Nicht mehr geteilt');
   }
 }
 $('social').addEventListener('click',ev=>{
@@ -2189,7 +2518,7 @@ $('social').addEventListener('click',ev=>{
   if(b.id==='gSetup'){ openAccount(); return; }
   if(b.dataset.sid){ openShared(b.dataset.sid,'detail'); }
 });
-window.addEventListener('online',()=>{ syncPending(); });
+window.addEventListener('online',()=>{ syncPending().then(()=>{ if(hasAcct()) refreshEvents(true).then(rerenderEv).catch(()=>{}); if(isActive('vDetail')) renderSocial(); }); });
 
 /* =====================================================================
    EVENTS: Whisky-Abend planen, gemeinsam bewerten
@@ -2202,9 +2531,10 @@ function loadEvCache(){ try{ const c=JSON.parse(localStorage.getItem(EKEY)); if(
 let EV=loadEvCache(), evErr='', curEvent=null, curEW=null, evLoading=null;
 function saveEvCache(){ try{ localStorage.setItem(EKEY,JSON.stringify(EV)); }catch(e){} }
 function cleanNotes(d){ d=d&&typeof d==='object'?d:{}; const o={}; TABS.forEach(x=>{ o[x.notes]=Array.isArray(d[x.notes])?d[x.notes].filter(n=>typeof n==='string').slice(0,60).map(n=>n.slice(0,60)):[]; }); o.finishLen=flenOk(d.finishLen); return o; }
-function refreshEvents(){
+function refreshEvents(fresh){   // fresh: läuft schon ein Laden, danach nochmal (der Stand davor könnte veraltet sein)
   if(!hasAcct()) return Promise.resolve();
-  if(evLoading) return evLoading;
+  if(evLoading) return fresh ? evLoading.catch(()=>{}).then(()=>refreshEvents()) : evLoading;
+  const me=A.uid;
   evLoading=(async()=>{
     try{
       const [ev,mem,wh,ra]=await Promise.all([
@@ -2213,11 +2543,16 @@ function refreshEvents(){
         api('GET','event_whiskys?select=id,event_id,added_by,added_by_name,match_key,data,created_at&order=created_at.asc'),
         api('GET','event_ratings?select=event_whisky_id,user_id,user_name,rating,bonus,data,updated_at')
       ]);
+      if(A.uid!==me) return;
       EV={events:ev,members:mem,
         whiskys:wh.map(w=>({id:w.id,event_id:w.event_id,added_by:w.added_by,added_by_name:w.added_by_name,match_key:w.match_key,created_at:w.created_at,d:cleanShared(w.data)})),
         ratings:ra.map(r=>({event_whisky_id:r.event_whisky_id,user_id:r.user_id,user_name:r.user_name,rating:Math.min(5,Math.max(0,+r.rating||0)),bonus:!!r.bonus,d:cleanNotes(r.data)})),
         at:Date.now(),uid:A.uid};
       evErr=''; saveEvCache();
+      // Verknüpfung wiederherstellen, wenn der Whisky doch (wieder) da ist, z. B. erneut als Teilnehmer hinzugefügt
+      const there=new Set(EV.whiskys.map(w=>w.id)); let ch=false;
+      entries.forEach(en=>en.tastings.forEach(t=>{ if(t.ev && t.ev.gone===true && there.has(t.ev.w)){ delete t.ev.gone; t.ev.dirty=true; ch=true; } }));
+      if(ch){ save(); setTimeout(flushEvents,0); }
     }catch(e){ evErr=errMsg(e); throw e; }
     finally{ evLoading=null; updateNavBadge(); }
   })();
@@ -2246,8 +2581,8 @@ function myRatingOf(wid){
 }
 function ewStats(wid){
   const rs=ewRatings(wid), st=rs.filter(r=>r.rating>0);
-  const avg=st.length?Math.round(st.reduce((a,r)=>a+r.rating,0)/st.length*10)/10:0;
-  return {n:st.length,all:rs.length,avg,bonus:rs.filter(r=>r.bonus).length};
+  const raw=st.length?st.reduce((a,r)=>a+r.rating,0)/st.length:0;
+  return {n:st.length,all:rs.length,raw,avg:Math.round(raw*10)/10,bonus:rs.filter(r=>r.bonus).length};
 }
 function updateNavBadge(){
   const n=hasAcct()?EV.events.filter(e=>!evClosed(e)).length:0, b=$('evBadge');
@@ -2258,7 +2593,9 @@ function rerenderEv(){
   if(isActive('vEvent')) renderEvent();
   if(isActive('vEW')) renderEW();
 }
-async function loadEvents(){ try{ await refreshEvents(); }catch(e){} rerenderEv(); }
+const evDirty=()=>entries.some(e=>e.tastings.some(t=>t.ev && !t.ev.gone && t.ev.dirty));
+async function flushEvents(){ await pushEventRatings(); try{ await refreshEvents(true); }catch(e){} rerenderEv(); }   // hochladen, dann frisch laden
+async function loadEvents(){ try{ await refreshEvents(); }catch(e){} rerenderEv(); if(hasAcct() && evDirty()) await flushEvents(); }
 
 /* ---------- Liste der Events ---------- */
 function evCardHTML(e){
@@ -2289,13 +2626,14 @@ $('evRefresh').onclick=async()=>{
 /* ---------- Ein Event ---------- */
 function ewCardHTML(w,rank){
   const my=myRatingOf(w.id), st=ewStats(w.id), d=w.d;
-  const meta=[d.distillery,d.age?d.age+' J.':'',d.abv?fmt(d.abv)+' %':''].filter(Boolean).join(' · ');
+  const meta=[d.distillery,fAge(d.age,' J.'),fAbv(d.abv,' %')].filter(Boolean).join(' · ');
   const by=w.added_by===A.uid?'dir':(w.added_by_name||'Teilnehmer');
   const foot=my ? (my.pending ? 'Wartet auf Upload …' : (st.n ? `Ø ${fmt(st.avg)} aus ${st.n} ${st.n===1?'Bewertung':'Bewertungen'}${st.bonus?` · ${st.bonus}× Bonus`:''}` : 'Noch keine Sterne vergeben'))
     : 'Bewerte ihn, um die anderen Bewertungen zu sehen';
   return `<div class="card" data-wid="${esc(w.id)}"><div class="cardtop"><div style="min-width:0"><h3>${rank?rank+'. ':''}${esc(d.name)}</h3><div class="sub">${meta?esc(meta)+' · ':''}von ${esc(by)}</div></div>${my?ratingHTML(my,15):'<span class="pill open">Bewerten</span>'}</div>
     <div class="sub" style="margin-top:8px">${esc(foot)}</div></div>`;
 }
+const cmpW=(a,b)=>(b.n>0)-(a.n>0)||Math.sign(Math.round((b.raw-a.raw)*1e6))||b.bonus-a.bonus;   // genauer Durchschnitt, dann Bonus-Sterne
 function renderEvent(){
   const e=EV.events.find(x=>x.id===curEvent), box=$('event');
   if(!e){ box.innerHTML=`<div class="empty">${EV.at?'Dieses Event gibt es nicht mehr, oder du bist nicht mehr dabei.':'Lade …'}</div>`; return; }
@@ -2304,8 +2642,10 @@ function renderEvent(){
   let ws=evWhiskys(e.id), ranked=false;
   if(evClosed(e) && ws.some(w=>ewStats(w.id).n)){
     ranked=true;
-    ws=[...ws].sort((a,b)=>(ewStats(b.id).avg-ewStats(a.id).avg)||(ewStats(b.id).bonus-ewStats(a.id).bonus));
+    ws=[...ws].sort((a,b)=>cmpW(ewStats(a.id),ewStats(b.id)));
   }
+  // Gleichstand bekommt denselben Platz (1, 2, 2, 4)
+  const place=ws.map((w,i)=>{ const x=ewStats(w.id); return ranked&&x.n ? ws.findIndex(y=>cmpW(ewStats(y.id),x)===0)+1 : 0; });
   let h=`<div class="cardtop" style="align-items:center"><h2 style="min-width:0">${esc(e.title)}</h2><span class="pill ${cls}">${st}</span></div>
     <div class="sub" style="margin-top:6px;font-size:14px">${esc(evWhen(e))}</div>
     ${e.place?`<div class="sub" style="font-size:14px;margin-top:2px">Ort: ${esc(e.place)}</div>`:''}
@@ -2314,7 +2654,7 @@ function renderEvent(){
   if(host) h+=`<div class="row" style="margin-top:14px"><button type="button" data-act="evedit" style="flex:1">Bearbeiten</button>${!evClosed(e)?'<button type="button" data-act="evclose" style="flex:1">Abschließen</button>':''}</div>`;
   if(!evClosed(e)) h+=`<div class="hint">Das Event wird 24 Stunden nach Beginn automatisch abgeschlossen. Bewerten und Ändern geht auch danach noch.</div>`;
   h+=`<h3 class="sect">Whiskys (${ws.length})${ranked?' <span class="opt">nach Durchschnitt</span>':''}</h3>`;
-  h+=ws.length ? ws.map((w,i)=>ewCardHTML(w,ranked&&ewStats(w.id).n?i+1:0)).join('') : `<div class="hint" style="margin-top:0">Noch keine Whiskys. Jeder Teilnehmer kann Whiskys hinzufügen.</div>`;
+  h+=ws.length ? ws.map((w,i)=>ewCardHTML(w,place[i])).join('')+(ranked&&place.some(x=>!x)?`<div class="hint" style="margin-top:0">Whiskys, die du noch nicht bewertet hast, stehen ohne Platz am Ende.</div>`:'') : `<div class="hint" style="margin-top:0">Noch keine Whiskys. Jeder Teilnehmer kann Whiskys hinzufügen.</div>`;
   h+=`<div class="grid2" style="margin-top:4px"><button type="button" class="primary" data-act="ewmine">Aus meinen Whiskys</button><button type="button" data-act="ewnew">＋ Neuer Whisky</button></div>`;
   h+=`<h3 class="sect">Teilnehmer (${mem.length})</h3>`;
   h+=mem.map(m=>`<div class="fr"><span class="mn">${esc(m.user_id===A.uid?(A.name||'Du')+' (du)':(m.display_name||'Teilnehmer'))}${m.user_id===e.host?' <span class="pill">Host</span>':''}</span>${host&&m.user_id!==A.uid?`<button type="button" class="ghost" data-mrm="${esc(m.user_id)}" aria-label="Entfernen">✕</button>`:''}</div>`).join('');
@@ -2332,22 +2672,22 @@ function renderEW(){
   if(!w){ box.innerHTML=`<div class="empty">${EV.at?'Diesen Whisky gibt es im Event nicht mehr.':'Lade …'}</div>`; return; }
   const e=EV.events.find(x=>x.id===w.event_id)||{}, d=w.d, map=noteMap();
   const can=w.added_by===A.uid||e.host===A.uid;
-  const meta=[['Destillerie',d.distillery],['Region / Land',d.region],['Art',d.type],['Jahrgang',d.year],['Alter',d.age?d.age+' Jahre':''],['Alkohol',d.abv?fmt(d.abv)+' % vol.':'']].filter(m=>m[1]);
-  const my=myRatingOf(w.id), server=myServerRating(w.id);
+  const meta=[['Destillerie',d.distillery],['Region / Land',d.region],['Art',d.type],['Jahrgang',d.year],['Alter',fAge(d.age)],['Alkohol',fAbv(d.abv)]].filter(m=>m[1]);
+  const my=myRatingOf(w.id), server=ratedOk(myServerRating(w.id));
   let h=`<h2>${esc(d.name)}</h2><div class="sub" style="margin-top:2px">${esc(e.title||'Event')} · hinzugefügt von ${esc(w.added_by===A.uid?'dir':(w.added_by_name||'Teilnehmer'))}</div>
     ${meta.length?`<div class="meta">${meta.map(m=>`<div><small>${m[0]}</small>${esc(m[1])}</div>`).join('')}</div>`:''}`;
   if(can) h+=`<div class="row" style="margin-top:14px"><button type="button" data-act="ewedit" style="flex:1">Bearbeiten</button><button type="button" class="danger" data-act="ewdel" style="flex:1">Entfernen</button></div>`;
   h+=`<div class="tbox"><div class="cardtop"><b style="font-size:15px">Deine Bewertung</b>${my?ratingHTML(my,20):''}</div>`;
   if(my){
-    h+=tabSections(my.d,map)+(my.pending?`<div class="hint">Wird hochgeladen, sobald du online bist.</div>`:'')
+    h+=tabSections(my.d,map)+(my.pending?`<div class="hint">Wird hochgeladen …</div>`:'')
       +`<button type="button" data-act="ewrate" style="width:100%;margin-top:12px">Bewertung bearbeiten</button>`;
   } else {
-    h+=`<div class="hint">Sterne, Bonus-Stern und angekreuzte Noten sehen die anderen Teilnehmer. Deine Texte bleiben privat. Die Verkostung landet auch unter „Whiskys“.</div>
+    h+=`<div class="hint">Die anderen Teilnehmer sehen deine Sterne, den Bonus-Stern und die angekreuzten Noten, aber keine Texte. Die Verkostung landet auch unter „Whiskys“. Ist sie dort mit Freunden geteilt, können deine Freunde auch die Texte lesen.</div>
       <button type="button" class="primary" data-act="ewrate" style="width:100%;margin-top:12px">Jetzt bewerten</button>`;
   }
   h+=`</div><h3 class="sect">Bewertungen der Teilnehmer</h3>`;
   if(!server){
-    h+=`<div class="hint" style="margin-top:0;line-height:1.5">${my&&my.pending?'Sobald deine Bewertung hochgeladen ist, siehst du hier die der anderen.':'Bewerte den Whisky zuerst selbst. Danach siehst du, was die anderen vergeben und angekreuzt haben.'}</div>`;
+    h+=`<div class="hint" style="margin-top:0;line-height:1.5">${my&&!ratedOk(my)?'Vergib Sterne oder kreuze Noten an. Danach siehst du, was die anderen vergeben haben.':my&&my.pending?'Sobald deine Bewertung hochgeladen ist, siehst du hier die der anderen.':'Bewerte den Whisky zuerst selbst. Danach siehst du, was die anderen vergeben und angekreuzt haben.'}</div>`;
   } else {
     const rs=ewRatings(w.id).sort((a,b)=>(b.user_id===A.uid)-(a.user_id===A.uid)||b.rating-a.rating), st=ewStats(w.id);
     h+=`<div class="card" style="margin-top:4px"><div class="cardtop" style="align-items:center"><div><span class="avg">${st.n?fmt(st.avg):'–'}</span> <span class="sub">Ø aus ${st.n} ${st.n===1?'Bewertung':'Bewertungen'}</span></div>${starsHTML(st.avg,18)}</div>${st.bonus?`<div class="sub" style="margin-top:6px">${bonusStarHTML(14,true)} ${st.bonus}× Bonus-Stern</div>`:''}</div>`;
@@ -2363,10 +2703,8 @@ function renderEW(){
   }
   box.innerHTML=h;
 }
-function openEW(id){
-  curEW=id; const w=EV.whiskys.find(x=>x.id===id); if(w) curEvent=w.event_id;
-  show('vEW'); renderEW(); loadEvents();
-}
+function showEW(id){ curEW=id; const w=EV.whiskys.find(x=>x.id===id); if(w) curEvent=w.event_id; show('vEW'); renderEW(); }
+function openEW(id){ showEW(id); loadEvents(); }
 $('ewBack').onclick=()=>openEvent(curEvent);
 
 /* Bewerten: vorhandene Verkostung öffnen, sonst neue Verkostung beim passenden Whisky anlegen */
@@ -2383,25 +2721,33 @@ function rateEW(wid){
 }
 
 /* Hochladen der eigenen Event-Bewertungen (nur Sterne, Bonus, Noten) */
-let evPushing=null;
+let evPushing=null, evAgain=false;
+const evData=t=>({rating:t.rating||0,bonus:!!t.bonus,data:{noseNotes:t.noseNotes,tasteNotes:t.tasteNotes,finishNotes:t.finishNotes,finishLen:t.finishLen||''}});
 function pushEventRatings(){
-  if(evPushing) return evPushing;
-  evPushing=(async()=>{
-    if(!hasAcct() || navigator.onLine===false) return;
-    for(const en of entries) for(const t of en.tastings){
-      if(!t.ev || t.ev.gone || !t.ev.dirty) continue;
-      try{
-        await api('POST','event_ratings?on_conflict=event_whisky_id,user_id',
-          {event_whisky_id:t.ev.w,user_id:A.uid,rating:t.rating||0,bonus:!!t.bonus,
-           data:{noseNotes:t.noseNotes,tasteNotes:t.tasteNotes,finishNotes:t.finishNotes,finishLen:t.finishLen||''}},'resolution=merge-duplicates,return=minimal');
-        delete t.ev.dirty; save();
-      }catch(er){
-        if(er.offline||er.authLost) return;
-        if([400,403,404,409].includes(er.status)){ delete t.ev.dirty; t.ev.gone=true; save(); }   // Whisky/Event gibt es nicht mehr
+  if(evPushing){ evAgain=true; return evPushing; }
+  evPushing=(async()=>{ let n=0; do{ evAgain=false; await pushEvOnce(); }while(evAgain && ++n<20); })().catch(()=>{}).finally(()=>{ evPushing=null; });
+  return evPushing;
+}
+async function pushEvOnce(){
+  if(!hasAcct() || navigator.onLine===false) return;
+  const me=A.uid, todo=entries.flatMap(en=>en.tastings.filter(t=>t.ev&&!t.ev.gone&&t.ev.dirty).map(t=>[en.id,t.id]));
+  for(const [eid,tid] of todo){
+    const get=()=>{ const en=byId(eid); return en && en.tastings.find(t=>t.id===tid); };
+    let t=get(); if(!t || !t.ev || t.ev.gone || !t.ev.dirty) continue;
+    const wid=t.ev.w, body=evData(t), sig=J(body);
+    try{
+      await api('POST','event_ratings?on_conflict=event_whisky_id,user_id',{event_whisky_id:wid,user_id:me,...body},'resolution=merge-duplicates,return=minimal');
+      t=get(); if(!t || !t.ev) continue;
+      if(J(evData(t))===sig) delete t.ev.dirty; else evAgain=true;   // inzwischen wieder geändert
+      save();
+    }catch(er){
+      if(er.offline||er.authLost||A.uid!==me) return;
+      if([400,403,404,409].includes(er.status)){   // nur abhängen, wenn es den Whisky wirklich nicht mehr gibt
+        try{ await refreshEvents(true); }catch(e){ return; }
+        if(!EV.whiskys.some(w=>w.id===wid)){ t=get(); if(t && t.ev){ delete t.ev.dirty; t.ev.gone=true; save(); } }
       }
     }
-  })().finally(()=>{ evPushing=null; });
-  return evPushing;
+  }
 }
 
 /* ---------- Event anlegen / bearbeiten ---------- */
@@ -2442,13 +2788,13 @@ $('efSave').onclick=async()=>{
     } else {
       const rows=await api('POST','events',{...body,host:A.uid},'return=representation');
       const id=(Array.isArray(rows)?rows[0]:rows).id;
-      const sel=[...document.querySelectorAll('#ef_members input:checked')].map(x=>x.value);
+      const sel=[...document.querySelectorAll('#ef_members input:checked')].map(x=>x.value); let bad='';
       if(sel.length){
         try{ await api('POST','event_members',sel.map(u=>({event_id:id,user_id:u})),'return=minimal'); }
-        catch(er){ toast('Event angelegt, aber Teilnehmer konnten nicht hinzugefügt werden: '+errMsg(er),5000); }
+        catch(er){ bad='Event angelegt, aber die Teilnehmer fehlen noch: '+errMsg(er); }
       }
       await refreshEvents().catch(()=>{});
-      toast('Event angelegt');
+      toast(bad||'Event angelegt',bad?6000:undefined);
       openEvent(id);
     }
   }catch(er){ toast(errMsg(er),4000); }
@@ -2510,6 +2856,8 @@ $('ewfSave').onclick=async()=>{
       await api('PATCH','event_whiskys?id=eq.'+encodeURIComponent(ewfId),{match_key:mk(d.name),data:d},'return=minimal');
       await refreshEvents().catch(()=>{}); toast('Gespeichert'); openEW(ewfId);
     } else {
+      await refreshEvents(true).catch(()=>{});   // hat ihn inzwischen jemand anderes hinzugefügt?
+      if(evWhiskys(curEvent).some(w=>w.match_key===mk(d.name)) && !confirm(`„${d.name}“ ist schon im Event.\nTrotzdem nochmal hinzufügen?`)){ b.disabled=false; return; }
       const rows=await api('POST','event_whiskys',{event_id:curEvent,added_by:A.uid,match_key:mk(d.name),data:d},'return=representation');
       const id=(Array.isArray(rows)?rows[0]:rows).id;
       await refreshEvents().catch(()=>{}); toast('Whisky hinzugefügt'); openEW(id);
@@ -2583,7 +2931,7 @@ function renderMine(){
   const list=entries.filter(e=>e.name && (!q || [e.name,e.distillery,e.region].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>(latestT(b).date||'').localeCompare(latestT(a).date||'')||(b.created||0)-(a.created||0));
   $('wList').innerHTML=list.length ? list.map(e=>{
-      const inEv=have.has(mk(e.name)), meta=[e.distillery,e.age?e.age+' J.':'',latestT(e).date?'zuletzt '+fmtDate(latestT(e).date):''].filter(Boolean).join(' · ');
+      const inEv=have.has(mk(e.name)), meta=[e.distillery,fAge(e.age,' J.'),latestT(e).date?'zuletzt '+fmtDate(latestT(e).date):''].filter(Boolean).join(' · ');
       return `<label class="ck${inEv?' dis':''}"><input type="checkbox" value="${esc(e.id)}"${inEv?' disabled':''}${sel.has(e.id)&&!inEv?' checked':''}><span class="wn">${esc(e.name)}<small>${inEv?'Schon im Event':esc(meta)}</small></span></label>`;
     }).join('')
     : `<div class="hint" style="margin-top:0">${entries.length?'Nichts gefunden.':'Du hast noch keine Whiskys unter „Whiskys“.'}</div>`;
@@ -2601,11 +2949,12 @@ $('sheetW').addEventListener('click',e=>{ if(e.target===$('sheetW')) closeW(); }
 $('wSearch').addEventListener('input',renderMine);
 $('wList').addEventListener('change',e=>{ const c=e.target; if(!c.value) return; if(c.checked) mineSel.add(c.value); else mineSel.delete(c.value); updMine(); });
 $('wAdd').onclick=async()=>{
-  const ids=[...mineSel];
+  const ids=[...mineSel]; $('wAdd').disabled=true;
+  await refreshEvents(true).catch(()=>{});   // Doppelte vermeiden, falls andere gerade etwas hinzugefügt haben
   const seen=new Set(evWhiskys(curEvent).map(w=>w.match_key)), rows=[];
   for(const id of ids){ const e=entries.find(x=>x.id===id); if(!e) continue; const d=mineData(e), k=mk(d.name);
     if(!d.name||seen.has(k)) continue; seen.add(k); rows.push({event_id:curEvent,added_by:A.uid,match_key:k,data:d}); }
-  if(!rows.length){ closeW(); return; }
+  if(!rows.length){ closeW(); toast('Schon im Event'); rerenderEv(); return; }
   const b=$('wAdd'); b.disabled=true;
   try{ await api('POST','event_whiskys',rows,'return=minimal'); await refreshEvents().catch(()=>{}); closeW();
        toast(rows.length===1?'Whisky hinzugefügt':rows.length+' Whiskys hinzugefügt'); rerenderEv(); }
@@ -2622,7 +2971,9 @@ function relTime(iso){
   const diff=Math.round((day(new Date())-day(d))/86400000);
   return diff===0?'heute '+t:diff===1?'gestern '+t:`${p(d.getDate())}.${p(d.getMonth()+1)}. ${t}`;
 }
+let cmMissed=false;
 async function checkComments(){
+  if(!$('sheetC').hidden){ cmMissed=true; return; }   // Fenster ist offen: nichts darunter austauschen, danach nochmal prüfen
   if(cmChecking || !hasAcct() || navigator.onLine===false) return;
   let seen=null; try{ seen=localStorage.getItem(CKEY); }catch(e){}
   if(!seen){ try{ localStorage.setItem(CKEY,new Date().toISOString()); }catch(e){} return; }   // erster Start: ab jetzt zählen
@@ -2670,6 +3021,7 @@ function showComments(){
 function closeC(){
   $('sheetC').hidden=true;
   if(cmPending){ try{ localStorage.setItem(CKEY,cmPending.maxAt); }catch(e){} cmPending=null; }
+  if(cmMissed){ cmMissed=false; setTimeout(checkComments,600); }
 }
 $('cOk').onclick=closeC;
 $('sheetC').addEventListener('click',e=>{
@@ -2680,13 +3032,41 @@ $('sheetC').addEventListener('click',e=>{
   if(g.own){ if(g.eid){ openDetail(g.eid); toCm('socCm'); } }
   else { curFriend=g.ownerId; openShared(g.sid,'friend'); toCm('sharedCm'); }
 });
+/* Stand aus anderen Fenstern übernehmen */
+function syncWindows(){
+  const ch=pullEntries();
+  S=loadSettings();
+  const a=loadAuth();
+  if(J(a)!==J(A)){
+    const was=A.uid; A=a;
+    if(A.uid!==was){ NET=emptyNET(); EV=loadEvCache(); UC=null; movedChk=0; }
+    updateNavBadge(); rerender();
+  }
+  if(!ch) return;
+  if(isActive('vList')) renderList();
+  if(isActive('vDetail')){ if(byId(detailId)){ renderDetail(detailId,detailT); renderSocial(); } else { show('vList'); renderList(); } }
+  rerenderEv();
+}
+window.addEventListener('storage',e=>{ if(!e.key || [KEY,SKEY,AKEY].includes(e.key)) syncWindows(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted) syncWindows(); });
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible' && document.body && !document.body.classList.contains('locked') && Date.now()-cmLast>60000) checkComments();
+  if(document.visibilityState==='hidden'){ saveDraft(); return; }
+  syncWindows();
+  if(!document.body || document.body.classList.contains('locked')) return;
+  if(Date.now()-movedChk>10*60000) movedChk=0;
+  syncPending();
+  if(hasAcct() && (isActive('vEvent')||isActive('vEW')||isActive('vEvents'))) loadEvents();
+  if(Date.now()-cmLast>60000) checkComments();
 });
 
 /* ---------- Was ist neu (erscheint einmal nach einem Update) ---------- */
-const APP_VERSION='19.7', NKEY='whisky-logbuch-seenversion-v1';
+const APP_VERSION='19.8', NKEY='whisky-logbuch-seenversion-v1';
 const CHANGELOG=[
+  {v:'19.8',items:[
+    'Nicht gespeicherte Eingaben bleiben als Entwurf erhalten',
+    'Neues Handy: Deine geteilten Whiskys kommen beim Wiederherstellen automatisch zurück',
+    'Events: Bewertungen gehen auch bei schlechtem Empfang nicht mehr verloren',
+    'Viele kleine Fehler behoben']},
   {v:'19.7',items:[
     'Neue Geräte lassen sich jetzt mit einem Einmal-Code freischalten']},
   {v:'19.6',items:[
@@ -2718,7 +3098,7 @@ function checkNews(){
   let seen=null; try{ seen=localStorage.getItem(NKEY); }catch(e){}
   if(seen && vcmp(seen,APP_VERSION)>=0) return;
   if(!seen && entries.length===0 && !hasAcct()){ try{ localStorage.setItem(NKEY,APP_VERSION); }catch(e){} return; }  // Erstinstallation
-  if(PENDING_INV) return;   // erst die Einladung, das Fenster kommt beim nächsten Öffnen
+  if(!$('sheetA').hidden) return;   // erst die Einladung, das Fenster kommt beim nächsten Öffnen
   const list=CHANGELOG.filter(c=>!seen ? c.v===APP_VERSION : vcmp(c.v,seen)>0);
   if(list.length) showNews(list); else closeN();
 }
@@ -2743,14 +3123,24 @@ function isUnlocked(){
 }
 function startApp(){
   document.body.classList.remove('locked');
-  show('vList'); renderList(); updateNavBadge(); handleHash(); checkNews(); setTimeout(syncPending,1500); setTimeout(checkComments,1000);
+  show('vList'); renderList(); updateNavBadge(); handleHash();
+  if(PENDING_INV && hasAcct() && $('sheetA').hidden) openAccept(PENDING_INV);
+  let was=null; try{ was=localStorage.getItem(NKEY); }catch(e){}
+  if(hasAcct() && vcmp(was||'0','19.8')<0){   // einmal neu hochladen, damit Freunde Event-Bewertungen erkennen
+    let ch=false; entries.forEach(e=>{ if(e.shared && !e.syncDirty && e.tastings.some(t=>t.ev&&!t.ev.gone)){ e.syncDirty=true; ch=true; } }); if(ch) save();
+  }
+  checkNews(); setTimeout(syncPending,1500); setTimeout(checkComments,1000);
   if(hasAcct()) setTimeout(()=>{ refreshEvents().then(rerenderEv).catch(()=>{}); },700);
 }
 function showLock(){
   const inp=$('lockIn'), btn=$('lockOk'), msg=$('lockMsg');
   $('lock').hidden=false; inp.value='';
+  msg.textContent='Noch keinen Code? Frag die Person, die dir den Link geschickt hat.';
+  $('lockNote').hidden=!((isIOS && !isStandalone()) || inAppBrowser);   // dort hat die installierte App einen eigenen Speicher
+  $('lockInst').onclick=()=>showInst(null);
   const go=async()=>{
     if(!normLock(inp.value)) return;
+    if(/invite=/i.test(inp.value) && parseInvite(inp.value)){ setInv(parseInvite(inp.value)); msg.textContent='Das ist eine Einladung, die merke ich mir. Zum Freischalten brauchst du zusätzlich einen Freischaltcode.'; inp.value=''; return; }
     btn.disabled=true; msg.textContent='Prüfe …';
     const enter=()=>{ try{ localStorage.setItem(UKEY,'1'); }catch(e){} inp.value=''; $('lock').hidden=true; startApp(); };
     const one=parseUnlock(inp.value);
@@ -2779,7 +3169,8 @@ const UA=navigator.userAgent||'';
 const isStandalone=()=>{ try{ return matchMedia('(display-mode: standalone)').matches || navigator.standalone===true; }catch(e){ return false; } };
 const isIOS=/iPhone|iPad|iPod/.test(UA) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
 const isAndroid=/Android/i.test(UA);
-const inAppBrowser=/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly|LinkedInApp/i.test(UA);
+const inAppBrowser=/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly|LinkedInApp|WhatsApp|; wv\)/i.test(UA);
+const isSamsung=/SamsungBrowser/i.test(UA);
 const iosNotSafari=isIOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(UA);
 let bip=null, instThen=null;
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); bip=e; if(!$('inst').hidden) renderInst(); });
@@ -2799,7 +3190,7 @@ function needInstallGuide(){
 function renderInst(done){
   const inv=PENDING_INV || ((location.hash.match(/invite=([0-9a-f]{32})/i)||[])[1]);
   let h=`<div class="ihead"><img src="icon-192.png" alt="" width="76" height="76"><h1 style="margin:8px 0 4px;font-size:22px">Whisky-Logbuch installieren</h1><div class="hint" style="margin:0;line-height:1.5">Die App läuft vom Home-Bildschirm aus – wie eine normale App. Das dauert nur eine halbe Minute.</div></div>`;
-  if(inv) h+=`<div class="card note" style="margin:0;line-height:1.5"><b>Du wurdest eingeladen! 🥃</b><br>Erst installieren. Danach in der App unter <b>„Freunde → Einladung annehmen“</b> den Link einfügen.<button type="button" id="instCopy" style="width:100%;margin-top:10px">Einladungslink kopieren</button></div>`;
+  if(inv) h+=`<div class="card note" style="margin:0;line-height:1.5"><b>Du wurdest eingeladen! 🥃</b><br>Erst installieren. Danach in der App unter <b>„Freunde → Einladung annehmen“</b> den Link einfügen. Zum Freischalten brauchst du außerdem einen <b>Freischaltcode</b>.<button type="button" id="instCopy" style="width:100%;margin-top:10px">Einladungslink kopieren</button></div>`;
   if(done){
     h+=`<div class="card" style="margin:0;text-align:center;line-height:1.5"><b>Fertig!</b><br>Öffne die App jetzt über das neue Symbol ${appIc} auf deinem Startbildschirm.</div>`;
   } else if(inAppBrowser){
@@ -2816,12 +3207,12 @@ function renderInst(done){
     if(iosNotSafari) h+=`<div class="hint" style="margin:0">Klappt es hier nicht, öffne den Link in <b>Safari</b>.</div>`;
   } else {
     if(bip) h+=`<button type="button" class="primary" id="instGo" style="width:100%;padding:14px;font-size:17px">App installieren</button><div class="hint" style="margin:0;text-align:center">Danach die App über das neue Symbol ${appIc} öffnen.</div>`;
-    else h+=`<ol><li><span class="n">1</span><span class="t">Oben rechts auf ${ic('dots')} tippen</span></li>
-      <li><span class="n">2</span><span class="t"><b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen</span></li>
+    else h+=`<ol><li><span class="n">1</span><span class="t">${isSamsung?'Unten rechts auf <b>☰</b> tippen':`Oben rechts auf ${ic('dots')} tippen`}</span></li>
+      <li><span class="n">2</span><span class="t">${isSamsung?'<b>„Seite hinzufügen zu“</b> und dann <b>„Startbildschirm“</b> wählen':'<b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen'}</span></li>
       <li><span class="n">3</span><span class="t">Die App über das neue Symbol ${appIc} öffnen – nicht hier im Browser weitermachen</span></li></ol>
       <div class="hint" style="margin:0">Am besten funktioniert es in <b>Chrome</b>.</div>`;
   }
-  h+=`<div class="hint" style="margin:0;line-height:1.5">Wichtig: Browser und installierte App haben getrennten Speicher. Lege dein Konto erst in der installierten App an.</div>`;
+  h+=`<div class="hint" style="margin:0;line-height:1.5">Wichtig: Gib den Freischaltcode erst in der installierten App ein und lege dein Konto dort an.</div>`;
   h+=`<button type="button" class="skip" id="instSkip">${instThen?'Ohne Installieren im Browser weiter':'Schließen'}</button>`;
   $('instBox').innerHTML=h;
   const link=()=>inv?inviteLink(inv):location.href.split('#')[0];
