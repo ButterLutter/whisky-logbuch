@@ -473,9 +473,9 @@ label.ck input{width:22px;height:22px;flex:none;accent-color:var(--amber);margin
         <li>Whiskys, die du mit Freunden teilst, mit allen Verkostungen, Noten und Texten, und die Kommentare dazu</li>
         <li>Events: Titel, Termin, Ort, Notiz, Teilnehmer, Whiskys und Bewertungen (Sterne, Bonus-Stern, Noten, Abgangslänge – keine Texte)</li>
       </ul>
-      <div class="hint" style="margin:8px 0 6px">Auch ohne Konto, wenn du mit einem Einmal-Code freigeschaltet wurdest:</div>
+      <div class="hint" style="margin:8px 0 6px">Auch ohne Konto, wenn du freigeschaltet wurdest:</div>
       <ul>
-        <li>Der Code, wann er eingelöst wurde, eine zufällige Kennung und eine Notiz des Betreibers, für wen er war. Legst du ein Konto an, wird der Code damit verknüpft, damit ihr Freunde werdet. Der eingelöste Code bleibt auch nach „Konto löschen“ in der Liste des Betreibers, dann ohne Verknüpfung.</li>
+        <li>Womit und wann du freigeschaltet wurdest und eine zufällige Kennung, bei einem Einmal-Code auch eine Notiz des Betreibers, für wen er war. Legst du ein Konto an, wird das damit verknüpft, damit ihr Freunde werdet. Ein eingelöster Einmal-Code bleibt auch nach „Konto löschen“ in der Liste des Betreibers, dann ohne Verknüpfung.</li>
       </ul>
       <h3>Was nur auf diesem Handy bleibt</h3>
       <ul>
@@ -1933,6 +1933,7 @@ function errMsg(e){
   if(/schema cache|does not exist|Could not find/.test(m)){
     if(/open_until/.test(m)) return sql('19.9');
     if(/unlock_code|unlock_friend/.test(m)) return sql('19.7');
+    if(/invite_master|invite_role/.test(m)) return sql('20.2');
     if(/my_invites|revoke_invite|delete_my_account/.test(m)) return sql('19.4');
     if(/event/i.test(m)) return sql('für Events, v18');
     return sql('');
@@ -2121,8 +2122,20 @@ const sortedOf=d=>[...d.tastings].sort(cmpT);
 const latestOf=d=>sortedOf(d)[0];
 
 /* ---------- Freunde & Geteiltes laden ---------- */
-const emptyNET=()=>({friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null});
+const emptyNET=()=>({friends:[],names:new Map(),shared:[],at:0,err:'',authLost:false,invites:null,role:null,oldCm:[]});
 let NET=emptyNET();
+/* role: {unlocks: meine Einladungen schalten die App frei, admin, masters:[…] nur beim Betreiber} */
+async function loadRole(){
+  if(!hasAcct()) return; const n=NET;
+  try{ n.role=(await rpc('my_invite_role'))||{}; }catch(e){ if(!e.offline && !n.role) n.role={}; }   // SQL-Nachtrag fehlt: wie bisher
+}
+const iUnlock=()=>!!(NET.role && NET.role.unlocks);
+/* Eigene Kommentare bei früheren Freunden: sonst nirgends mehr zu finden */
+async function loadOldCm(){
+  const n=NET, c=await api('GET','comments?select=id,shared_whisky_id&author=eq.'+A.uid), known=new Set([...n.shared.map(r=>r.id),...entries.map(e=>e.remoteId)]);
+  if(c.every(x=>known.has(x.shared_whisky_id))){ n.oldCm=[]; return; }
+  const v=new Set((await api('GET','shared_whiskys?select=id')).map(r=>r.id)); n.oldCm=c.filter(x=>!v.has(x.shared_whisky_id)).map(x=>x.id);
+}
 async function loadInvites(){
   if(!hasAcct()){ NET.invites=null; return; }
   try{ const r=await rpc('my_invites'); NET.invites=Array.isArray(r)?r:[]; }catch(e){ NET.invites=null; }
@@ -2226,7 +2239,7 @@ const dropInv=t=>storeInv(INVS.filter(x=>x.t!==t));
 async function acceptPending(){   // alle gemerkten Einladungen annehmen
   while(PENDING_INV){ const t=PENDING_INV; try{ await acceptInvite(t); dropInv(t); }catch(e){ toast(errMsg(e)); if(e.offline) return; dropInv(t); } }
 }
-const inviteMsg=link=>`Komm in mein Whisky-Logbuch: ${link}\nNeu hier? Dann installiere zuerst die App. Du brauchst außerdem einen Freischaltcode, frag mich danach.`;
+const inviteMsg=link=>`Komm in mein Whisky-Logbuch: ${link}\nNeu hier? Dann installiere zuerst die App. `+(iUnlock()?'Fragt sie nach einem Freischaltcode, füge dort einfach diesen Link ein. Er gilt 7 Tage und für eine Person.':'Du brauchst außerdem einen Freischaltcode, frag mich danach.');
 async function shareInvite(link){
   const text=inviteMsg(link);
   try{ if(navigator.share){ await navigator.share({title:'Whisky-Logbuch: Einladung',text}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
@@ -2283,13 +2296,33 @@ function parseUnlock(s){
   const t=(m?m[1]:w?w[1]:s).toUpperCase().replace(/[\s\-–—]+/g,'');
   return /^[A-HJ-NP-Z2-9]{8}$/.test(t)?t:null;
 }
-async function redeemUnlock(code){
+function reqDevice(){
   let req=loadReq();
   if(!req){ const b=new Uint8Array(16); crypto.getRandomValues(b); req={device:Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')}; saveReq(req); }
-  // ohne Konto, nur mit dem öffentlichen Schlüssel
-  const r=await http(SB_URL+'/rest/v1/rpc/redeem_unlock_code',{method:'POST',headers:authHeaders(),body:JSON.stringify({p_code:code,p_device:req.device})});
+  return req;
+}
+const anonRpc=(fn,args)=>http(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:authHeaders(),body:JSON.stringify(args)});   // ohne Konto, nur mit dem öffentlichen Schlüssel
+async function redeemUnlock(code){
+  const req=reqDevice();
+  const r=await anonRpc('redeem_unlock_code',{p_code:code,p_device:req.device});
   if(r && r.ok) saveReq({device:req.device,host:String(r.host||''),open:true});
   return r||{ok:false,reason:'invalid'};
+}
+/* Einladungen ausgewählter Personen schalten die App frei. reason 'code': normale Einladung, Freischaltcode nötig */
+async function redeemInvite(tok){
+  const req=reqDevice(); let r;
+  try{ r=await anonRpc('redeem_invite_unlock',{p_token:tok,p_device:req.device}); }
+  catch(e){ if(e.status===404) return {ok:false,reason:'code'}; throw e; }   // SQL-Nachtrag fehlt: wie bisher
+  if(r && r.ok){
+    saveReq({device:req.device,host:String(r.host||''),open:true}); dropInv(tok);   // die Freundschaft kommt mit dem Konto, die Einladung ist damit erledigt
+    if(location.hash) history.replaceState({v:1},'',location.href.split('#')[0]);
+  }
+  return r||{ok:false,reason:'code'};
+}
+const invOK=new Map();   // Einladung -> schaltet sie frei? (nur nachgesehen, nichts verbraucht)
+async function checkInvite(tok){
+  if(!invOK.has(tok)) try{ invOK.set(tok,(await anonRpc('invite_unlocks',{p_token:tok}))===true); }catch(e){ return false; }
+  return invOK.get(tok);
 }
 async function claimUnlock(){   // liefert den Namen des neuen Freundes oder ''
   const req=loadReq(); if(!req || !req.open || !hasAcct()) return '';
@@ -2376,12 +2409,14 @@ function renderFriends(){
   h+=NET.friends.length
     ? NET.friends.map(f=>{
         const n=NET.shared.filter(r=>r.owner===f.id).length;
-        return `<div class="card" data-fid="${esc(f.id)}"><div class="cardtop" style="align-items:center"><div><h3>${esc(f.name)}</h3><div class="sub">${n} geteilte${n===1?'r':''} Whisky${n===1?'':'s'} · seit ${esc(fmtDT(f.since).slice(0,10))}</div></div><span class="arr" style="font-size:22px">›</span></div></div>`;
+        return `<div class="card" data-fid="${esc(f.id)}"><div class="cardtop" style="align-items:center"><div><h3>${esc(f.name)}</h3><div class="sub">${n} geteilte${n===1?'r':''} Whisky${n===1?'':'s'} · seit ${esc(fmtDT(f.since).slice(0,10))}${isMaster(f.id)?' · schaltet frei':''}</div></div><span class="arr" style="font-size:22px">›</span></div></div>`;
       }).join('')
     : `<div class="hint" style="margin-top:0">Noch keine Freunde. Tippe auf „Freund einladen“ und lass deinen Freund den QR-Code mit der Kamera scannen.</div>`;
+  if(NET.oldCm.length) h+=`<div class="card" style="margin-top:18px"><div class="sub" style="line-height:1.5">Du hast noch ${NET.oldCm.length===1?'einen Kommentar':NET.oldCm.length+' Kommentare'} bei früheren Freunden.</div><button type="button" class="danger" data-act="oldcm" style="width:100%;margin-top:10px">${NET.oldCm.length===1?'Kommentar':'Kommentare'} löschen</button></div>`;
   h+=`<div class="hint" style="margin-top:14px">Tippe einen Freund an, um seine geteilten Whiskys zu sehen. Was du selbst teilst, stellst du bei jedem Whisky mit dem Schalter „Mit Freunden teilen“ ein.</div>`;
   box.innerHTML=h;
 }
+const isMaster=id=>!!(NET.role && (NET.role.masters||[]).includes(id));
 function openFriend(id){ curFriend=id; show('vFriend'); renderFriend(); }
 function renderFriend(){
   const box=$('friend'), f=NET.friends.find(x=>x.id===curFriend);
@@ -2392,6 +2427,7 @@ function renderFriend(){
     +(list.length ? list.map(r=>{ const n=r.d.tastings.length, t=latestOf(r.d);
         return sharedCardHTML(r,(t.date?fmtDate(t.date):'ohne Datum')+(n>1?` · ${n} Verkostungen`:'')); }).join('')
       : `<div class="hint" style="margin-top:0">${esc(f.name)} hat noch keine Whiskys geteilt.</div>`)
+    +(NET.role&&NET.role.admin?`<div class="tbox" style="margin-top:26px"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><b style="font-size:15px">Einladungen schalten die App frei</b><div class="hint" style="margin-top:2px">${isMaster(f.id)?`Wer einen Einladungslink von ${esc(f.name)} bekommt, braucht keinen Freischaltcode.`:`Wer einen Einladungslink von ${esc(f.name)} bekommt, braucht zusätzlich einen Freischaltcode.`} Diesen Schalter siehst nur du.</div></div><button type="button" class="switch ${isMaster(f.id)?'on':''}" data-mst="${esc(f.id)}" role="switch" aria-checked="${isMaster(f.id)}" aria-label="Einladungen schalten die App frei"><i></i></button></div></div>`:'')
     +`<button type="button" class="danger" data-rm="${esc(f.id)}" style="width:100%;margin-top:28px">Als Freund entfernen</button>`;
 }
 function renderAccount(){
@@ -2440,7 +2476,8 @@ async function loadFriends(){
   if(!hasAcct()) return;
   try{ const n=await claimUnlock(); if(n) toast(`Du und ${n} seid jetzt Freunde 🎉`); }catch(e){}   // falls es beim Anlegen nicht geklappt hat
   try{ await refreshNet(); await ensureRecovery(); syncPending(); }catch(e){}
-  await loadInvites();
+  await loadInvites(); await loadRole();
+  try{ await loadOldCm(); }catch(e){}
   try{ await loadUC(); }catch(e){}   // offline oder SQL-Nachtrag fehlt: Stand behalten
   rerender();
 }
@@ -2466,6 +2503,12 @@ async function onAct(ev){
     try{ await rpc('revoke_invite',{p_token:b.dataset.irev}); await loadInvites(); toast('Einladung zurückgezogen'); }catch(e){ toast(errMsg(e)); }
     rerender(); return;
   }
+  if(b.dataset.mst){
+    const id=b.dataset.mst, on=!isMaster(id), f=NET.friends.find(x=>x.id===id); b.disabled=true;
+    try{ await rpc('set_invite_master',{p_user:id,p_on:on}); await loadRole(); toast(on?`Einladungen von ${f?f.name:'diesem Freund'} schalten die App jetzt frei`:'Ausgeschaltet. Auch offene Links schalten nicht mehr frei.',4000); }
+    catch(e){ toast(errMsg(e),4000); }
+    rerender(); return;
+  }
   if(b.dataset.rm){
     const f=NET.friends.find(x=>x.id===b.dataset.rm); if(!f) return;
     if(!confirm(`${f.name} als Freund entfernen?\nIhr seht dann gegenseitig keine Whiskys mehr. Gemeinsame Events bleiben bestehen.`)) return;
@@ -2476,6 +2519,13 @@ async function onAct(ev){
   }
   const act=b.dataset.act; if(!act) return;
   if(act==='toacct'){ openAccount(); return; }
+  if(act==='oldcm'){
+    if(!confirm('Deine Kommentare bei früheren Freunden löschen?')) return;
+    b.disabled=true;
+    try{ const l=[...NET.oldCm]; while(l.length) await api('DELETE','comments?author=eq.'+A.uid+'&id=in.('+l.splice(0,50).join(',')+')',undefined,'return=minimal'); await loadOldCm(); toast('Gelöscht'); }
+    catch(e){ toast(errMsg(e)); }
+    rerender(); return;
+  }
   if(act==='backup'){ openBackup(); return; }
   if(act==='manage'){ renderManage(); show('vManage'); return; }
   if(act==='news'){ showNews(CHANGELOG,'Was ist neu?'); return; }
@@ -2573,10 +2623,10 @@ let invTimer=null;
 async function openInvite(){
   $('sheetI').hidden=false; $('qrBox').innerHTML=''; $('qrHint').textContent='Einladung wird erstellt …'; $('iShare').hidden=true; delete $('iShare').dataset.link;
   try{
-    const n0=(await api('GET','friendships?select=user_a')).length;
+    const n0=(await api('GET','friendships?select=user_a')).length; await loadRole();
     const tok=String(await rpc('create_invite')), link=inviteLink(tok);
     $('qrBox').innerHTML=qrSvg(link); $('iShare').hidden=false; $('iShare').dataset.link=link;
-    $('qrHint').textContent='Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 7 Tage und nur einmal. Du kannst den Link auch per Nachricht schicken. Wer die App noch nicht hat, braucht zusätzlich einen Freischaltcode'+(UC?'. Tipp: Schick neuen Leuten gleich einen Freischaltcode (unter „Konto“), der macht euch auch zu Freunden.':'.');
+    $('qrHint').textContent=iUnlock()?'Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Du kannst den Link auch per Nachricht schicken. Dein Link schaltet die App gleich mit frei, ein Freischaltcode ist nicht nötig. Er gilt 7 Tage und für eine Person.':'Dein Freund scannt den Code mit der Kamera-App und nimmt die Einladung an. Der Code gilt 7 Tage und nur einmal. Du kannst den Link auch per Nachricht schicken. Wer die App noch nicht hat, braucht zusätzlich einen Freischaltcode'+(UC?'. Tipp: Schick neuen Leuten gleich einen Freischaltcode (unter „Konto“), der macht euch auch zu Freunden.':'.');
     clearInterval(invTimer); const t0=Date.now();
     invTimer=setInterval(async()=>{
       if(Date.now()-t0>15*60000 || $('sheetI').hidden){ clearInterval(invTimer); return; }
@@ -3333,7 +3383,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 /* ---------- Was ist neu (erscheint einmal nach einem Update) ---------- */
-const APP_VERSION='20.1', NKEY='whisky-logbuch-seenversion-v1';
+const APP_VERSION='20.2', NKEY='whisky-logbuch-seenversion-v1';
 const CHANGELOG=[
   {v:'20.1',items:[
     'Konto: Doppeltes Tippen bei langsamem Netz kann dein Konto nicht mehr vom Handy entfernen',
@@ -3385,7 +3435,7 @@ function checkNews(){
   if(seen && vcmp(seen,APP_VERSION)>=0) return;
   if(!seen && entries.length===0 && !hasAcct()){ try{ localStorage.setItem(NKEY,APP_VERSION); }catch(e){} return; }  // Erstinstallation
   if(!$('sheetA').hidden) return;   // erst die Einladung, das Fenster kommt beim nächsten Öffnen
-  const list=CHANGELOG.filter(c=>!seen ? c.v===APP_VERSION : vcmp(c.v,seen)>0);
+  const list=CHANGELOG.filter(c=>!seen ? c.v===CHANGELOG[0].v : vcmp(c.v,seen)>0);
   if(list.length) showNews(list); else closeN();
 }
 
@@ -3424,11 +3474,23 @@ function showLock(){
   msg.textContent='Noch keinen Code? Frag die Person, die dir den Link geschickt hat.';
   $('lockNote').hidden=!((isIOS && !isStandalone()) || inAppBrowser);   // dort hat die installierte App einen eigenen Speicher
   $('lockInst').onclick=()=>showInst(null);
-  const go=async()=>{
-    if(!normLock(inp.value)) return;
-    if(/invite=/i.test(inp.value) && parseInvite(inp.value)){ setInv(parseInvite(inp.value)); msg.textContent='Das ist eine Einladung, die merke ich mir. Zum Freischalten brauchst du zusätzlich einen Freischaltcode.'; inp.value=''; return; }
+  const enter=()=>{ try{ localStorage.setItem(UKEY,'1'); }catch(e){} inp.value=''; $('lock').hidden=true; startApp(); };
+  const rest=msg.textContent;
+  const byInvite=async(tok,typed)=>{
     btn.disabled=true; msg.textContent='Prüfe …';
-    const enter=()=>{ try{ localStorage.setItem(UKEY,'1'); }catch(e){} inp.value=''; $('lock').hidden=true; startApp(); };
+    try{
+      const r=await redeemInvite(tok);
+      if(r.ok){ enter(); openAccount(); return; }
+      if(r.reason==='code') msg.textContent=typed?'Das ist eine Einladung, die merke ich mir. Zum Freischalten brauchst du zusätzlich einen Freischaltcode.':rest;
+      else { dropInv(tok); msg.textContent=r.reason==='used'?'Diese Einladung wurde schon benutzt. Bitte um eine neue.':'Diese Einladung gilt nicht mehr. Bitte um eine neue.'; }
+    }catch(e){ msg.textContent=e.offline?'Keine Verbindung. Zum Freischalten brauchst du kurz Internet.':errMsg(e); }
+    btn.disabled=false;
+  };
+  const go=async()=>{
+    if(btn.disabled) return;
+    if(!normLock(inp.value)){ if(PENDING_INV) await byInvite(PENDING_INV,true); return; }
+    if(/invite=/i.test(inp.value) && parseInvite(inp.value)){ const t=parseInvite(inp.value); setInv(t); inp.value=''; await byInvite(t,true); return; }
+    btn.disabled=true; msg.textContent='Prüfe …';
     const one=parseUnlock(inp.value);
     try{
       if(await lockHash(inp.value)===LOCK_HASH){ enter(); return; }   // Hauptcode, geht auch offline
@@ -3448,6 +3510,11 @@ function showLock(){
   };
   btn.onclick=go; inp.onkeydown=e=>{ if(e.key==='Enter') go(); };
   $('lockShow').onchange=e=>{ inp.type=e.target.checked?'text':'password'; };
+  if(PENDING_INV){
+    const own=!isStandalone() && (isIOS||inAppBrowser);   // die installierte App hat dort einen eigenen Speicher: Einladung nicht im Browser verbrauchen
+    if(!own) byInvite(PENDING_INV,false);
+    else checkInvite(PENDING_INV).then(y=>{ if(y && !btn.disabled && msg.textContent===rest) msg.textContent='Deine Einladung schaltet die App frei. Installiere sie zuerst und füge den Einladungslink dort in das Feld ein.'; });
+  }
 }
 
 /* ---------- Installations-Hilfe ---------- */
@@ -3473,10 +3540,13 @@ const appIc='<img class="appic" src="apple-touch-icon.png" alt="">';
 function needInstallGuide(){
   return !isStandalone() && (isIOS||isAndroid) && entries.length===0 && !hasAcct();
 }
+let instDone=false;
 function renderInst(done){
-  const inv=PENDING_INV || ((location.hash.match(/invite=([0-9a-f]{32})/i)||[])[1]);
+  instDone=!!done;
+  const inv=PENDING_INV || ((location.hash.match(/invite=([0-9a-f]{32})/i)||[])[1]), free=!!inv && invOK.get(inv)===true && !isUnlocked(), sep=isIOS||inAppBrowser;
+  if(inv && !invOK.has(inv) && !isUnlocked()) checkInvite(inv).then(y=>{ if(y && !$('inst').hidden) renderInst(instDone); });
   let h=`<div class="ihead"><img src="icon-192.png" alt="" width="76" height="76"><h1 style="margin:8px 0 4px;font-size:22px">Whisky-Logbuch installieren</h1><div class="hint" style="margin:0;line-height:1.5">Die App läuft vom Home-Bildschirm aus – wie eine normale App. Das dauert nur eine halbe Minute.</div></div>`;
-  if(inv) h+=`<div class="card note" style="margin:0;line-height:1.5"><b>Du wurdest eingeladen! 🥃</b><br>Erst installieren. Danach in der App unter <b>„Freunde → Einladung annehmen“</b> den Link einfügen. Zum Freischalten brauchst du außerdem einen <b>Freischaltcode</b>.<button type="button" id="instCopy" style="width:100%;margin-top:10px">Einladungslink kopieren</button></div>`;
+  if(inv) h+=`<div class="card note" style="margin:0;line-height:1.5"><b>Du wurdest eingeladen! 🥃</b><br>${free?(sep?'Einen Freischaltcode brauchst du nicht. Kopiere zuerst den Link. Installiere dann die App und füge ihn dort im Feld <b>„Freischaltcode“</b> ein.':'Installiere die App und öffne sie, einen Freischaltcode brauchst du nicht. Fragt sie trotzdem danach, füge dort diesen Link ein.'):'Erst installieren. Danach in der App unter <b>„Freunde → Einladung annehmen“</b> den Link einfügen. Zum Freischalten brauchst du außerdem einen <b>Freischaltcode</b>.'}<button type="button" id="instCopy" style="width:100%;margin-top:10px">Einladungslink kopieren</button></div>`;
   if(done){
     h+=`<div class="card" style="margin:0;text-align:center;line-height:1.5"><b>Fertig!</b><br>Öffne die App jetzt über das neue Symbol ${appIc} auf deinem Startbildschirm.</div>`;
   } else if(inAppBrowser){
@@ -3498,7 +3568,7 @@ function renderInst(done){
       <li><span class="n">3</span><span class="t">Die App über das neue Symbol ${appIc} öffnen – nicht hier im Browser weitermachen</span></li></ol>
       <div class="hint" style="margin:0">Am besten funktioniert es in <b>Chrome</b>.</div>`;
   }
-  h+=`<div class="hint" style="margin:0;line-height:1.5">Wichtig: Gib den Freischaltcode erst in der installierten App ein und lege dein Konto dort an.</div>`;
+  h+=`<div class="hint" style="margin:0;line-height:1.5">Wichtig: ${free?'Lege dein Konto erst in der installierten App an.':'Gib den Freischaltcode erst in der installierten App ein und lege dein Konto dort an.'}</div>`;
   h+=`<button type="button" class="skip" id="instSkip">${instThen?'Ohne Installieren im Browser weiter':'Schließen'}</button>`;
   $('instBox').innerHTML=h;
   const link=()=>inv?inviteLink(inv):location.href.split('#')[0];
